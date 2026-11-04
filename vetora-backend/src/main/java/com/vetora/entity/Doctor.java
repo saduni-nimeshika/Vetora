@@ -2,6 +2,8 @@ package com.vetora.entity;
 
 import jakarta.persistence.*;
 
+import java.time.LocalDateTime;
+
 @Entity
 @Table(name = "doctors")
 public class Doctor {
@@ -38,6 +40,16 @@ public class Doctor {
 
     @Column(name = "is_approved", nullable = false)
     private Boolean approved = false;
+
+    // A rejected registration is kept (not deleted) so the doctor can be told why and the admin can undo it
+    @Column(name = "is_rejected")
+    private Boolean rejected = false;
+
+    @Column(name = "rejection_reason")
+    private String rejectionReason;
+
+    @Column(name = "rejected_at")
+    private LocalDateTime rejectedAt;
 
     // No-Args Constructor
     public Doctor() {
@@ -117,6 +129,13 @@ public class Doctor {
     public Boolean getApproved() { return approved; }
     public Boolean isApproved() { return approved; }
     public void setApproved(Boolean approved) { this.approved = approved; }
+    public Boolean getRejected() { return rejected; }
+    public void setRejected(Boolean rejected) { this.rejected = rejected; }
+    public boolean isRejectedFlag() { return Boolean.TRUE.equals(rejected); }
+    public String getRejectionReason() { return rejectionReason; }
+    public void setRejectionReason(String rejectionReason) { this.rejectionReason = rejectionReason; }
+    public LocalDateTime getRejectedAt() { return rejectedAt; }
+    public void setRejectedAt(LocalDateTime rejectedAt) { this.rejectedAt = rejectedAt; }
 
     // Availability Fields
     @Column(name = "available_days")

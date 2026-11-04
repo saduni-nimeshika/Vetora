@@ -40,6 +40,11 @@ public class Prescription {
     @Column(name = "is_active")
     private Boolean isActive = true;
 
+    // Set when the record was created through "Complete visit" (nullable for older / manual records)
+    @ManyToOne(fetch = FetchType.LAZY)
+    @JoinColumn(name = "appointment_id")
+    private Appointment appointment;
+
     @Column(name = "created_at", updatable = false)
     private LocalDateTime createdAt;
 
@@ -99,4 +104,7 @@ public class Prescription {
 
     public LocalDateTime getUpdatedAt() { return updatedAt; }
     public void setUpdatedAt(LocalDateTime updatedAt) { this.updatedAt = updatedAt; }
+
+    public Appointment getAppointment() { return appointment; }
+    public void setAppointment(Appointment appointment) { this.appointment = appointment; }
 }

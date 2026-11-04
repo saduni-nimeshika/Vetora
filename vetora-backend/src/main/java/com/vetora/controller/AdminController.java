@@ -3,6 +3,7 @@ package com.vetora.controller;
 import com.vetora.entity.Doctor;
 import com.vetora.entity.User;
 import com.vetora.service.AdminService;
+import com.vetora.service.AppointmentService;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
 import org.springframework.security.access.prepost.PreAuthorize;
@@ -18,9 +19,11 @@ import java.util.stream.Collectors;
 public class AdminController {
 
     private final AdminService adminService;
+    private final AppointmentService appointmentService;
 
-    public AdminController(AdminService adminService) {
+    public AdminController(AdminService adminService, AppointmentService appointmentService) {
         this.adminService = adminService;
+        this.appointmentService = appointmentService;
     }
 
     // Never serialise User/Doctor entities directly — User implements
@@ -37,6 +40,9 @@ public class AdminController {
         map.put("role", user.getRole());
         map.put("isVerified", user.isVerified());
         map.put("enabled", user.getEnabled());
+        map.put("suspended", !user.isEnabled());
+        map.put("suspensionReason", user.getSuspensionReason());
+        map.put("suspendedAt", user.getSuspendedAt());
         map.put("createdAt", user.getCreatedAt());
         return map;
     }
@@ -56,6 +62,9 @@ public class AdminController {
         map.put("district", doctor.getDistrict());
         map.put("city", doctor.getCity());
         map.put("approved", doctor.isApproved());
+        map.put("rejected", doctor.isRejectedFlag());
+        map.put("rejectionReason", doctor.getRejectionReason());
+        map.put("rejectedAt", doctor.getRejectedAt());
         return map;
     }
 
@@ -82,15 +91,67 @@ public class AdminController {
         return ResponseEntity.ok(safe);
     }
 
+    // Reject = keep the registration with a reason (the doctor is e-mailed). It can be undone by approving later.
     @PreAuthorize("hasRole('ADMIN')")
-    @DeleteMapping("/doctors/{doctorId}/reject")
-    public ResponseEntity<?> rejectDoctor(@PathVariable Long doctorId) {
+    @PutMapping("/doctors/{doctorId}/reject")
+    public ResponseEntity<?> rejectDoctor(@PathVariable Long doctorId,
+                                          @RequestParam(required = false) String reason) {
         try {
-            adminService.rejectDoctor(doctorId);
-            return ResponseEntity.ok("Doctor registration rejected and account deleted!");
-        } catch (Exception e) {
-            return ResponseEntity.status(HttpStatus.NOT_FOUND)
-                    .body("Error rejecting doctor: " + e.getMessage());
+            adminService.rejectDoctor(doctorId, reason);
+            Map<String, Object> response = new LinkedHashMap<>();
+            response.put("message", "Registration rejected. The doctor was e-mailed the reason, and you can still approve it later from the Rejected tab.");
+            return ResponseEntity.ok(response);
+        } catch (RuntimeException e) {
+            Map<String, Object> errorResponse = new LinkedHashMap<>();
+            errorResponse.put("error", e.getMessage());
+            return ResponseEntity.status(HttpStatus.BAD_REQUEST).body(errorResponse);
+        }
+    }
+
+    @PreAuthorize("hasRole('ADMIN')")
+    @GetMapping("/doctors/rejected")
+    public ResponseEntity<List<Map<String, Object>>> getRejectedDoctors() {
+        List<Map<String, Object>> safe = adminService.getRejectedDoctors().stream()
+                .map(this::toSafeDoctorMap)
+                .collect(Collectors.toList());
+        return ResponseEntity.ok(safe);
+    }
+
+    // Suspend an account: the user cannot log in, and their upcoming appointments are cancelled
+    @PreAuthorize("hasRole('ADMIN')")
+    @PutMapping("/users/{userId}/suspend")
+    public ResponseEntity<?> suspendUser(@PathVariable Long userId,
+                                         @RequestParam(required = false) String reason) {
+        try {
+            User user = adminService.suspendUser(userId, reason);
+            int cancelled = appointmentService.cancelUpcomingAppointmentsForSuspendedUser(user, reason);
+
+            Map<String, Object> response = new LinkedHashMap<>();
+            response.put("message", "Account suspended."
+                    + (cancelled > 0 ? " " + cancelled + " upcoming appointment(s) were cancelled and the other side was notified." : ""));
+            response.put("cancelledAppointments", cancelled);
+            response.put("user", toSafeUserMap(user));
+            return ResponseEntity.ok(response);
+        } catch (RuntimeException e) {
+            Map<String, Object> errorResponse = new LinkedHashMap<>();
+            errorResponse.put("error", e.getMessage());
+            return ResponseEntity.status(HttpStatus.BAD_REQUEST).body(errorResponse);
+        }
+    }
+
+    @PreAuthorize("hasRole('ADMIN')")
+    @PutMapping("/users/{userId}/reinstate")
+    public ResponseEntity<?> reinstateUser(@PathVariable Long userId) {
+        try {
+            User user = adminService.reinstateUser(userId);
+            Map<String, Object> response = new LinkedHashMap<>();
+            response.put("message", "Account re-activated. The user can log in again.");
+            response.put("user", toSafeUserMap(user));
+            return ResponseEntity.ok(response);
+        } catch (RuntimeException e) {
+            Map<String, Object> errorResponse = new LinkedHashMap<>();
+            errorResponse.put("error", e.getMessage());
+            return ResponseEntity.status(HttpStatus.BAD_REQUEST).body(errorResponse);
         }
     }
 
@@ -104,8 +165,15 @@ public class AdminController {
                     .filter(u -> u.getRole() != null && u.getRole().name().equalsIgnoreCase(role))
                     .collect(Collectors.toList());
         }
+        Map<Long, String> doctorStatus = adminService.getDoctorStatusByUserId();
         List<Map<String, Object>> safe = users.stream()
-                .map(this::toSafeUserMap)
+                .map(u -> {
+                    Map<String, Object> m = toSafeUserMap(u);
+                    if (doctorStatus.containsKey(u.getId())) {
+                        m.put("doctorStatus", doctorStatus.get(u.getId()));
+                    }
+                    return m;
+                })
                 .collect(Collectors.toList());
         return ResponseEntity.ok(safe);
     }

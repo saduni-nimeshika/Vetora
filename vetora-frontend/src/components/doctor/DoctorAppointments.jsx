@@ -1,4 +1,5 @@
 import React, { useState, useEffect, useMemo } from 'react';
+import { formatVisitDate, formatVisitTime } from '../../utils/dateFormat';
 import { Link } from 'react-router-dom';
 import { motion, AnimatePresence } from 'framer-motion';
 import api from '../../api/axios';
@@ -8,6 +9,7 @@ import {
   FaPaw, FaUser, FaClock, FaCheckCircle,
 } from 'react-icons/fa';
 import toast from 'react-hot-toast';
+import CompleteVisitModal from './CompleteVisitModal';
 
 const containerVariants = {
   hidden: { opacity: 0 },
@@ -26,6 +28,7 @@ const DoctorAppointments = () => {
   const [loading, setLoading] = useState(true);
   const [refreshing, setRefreshing] = useState(false);
   const [updating, setUpdating] = useState(null);
+  const [completeApp, setCompleteApp] = useState(null); // appointment being completed (opens the visit-summary window)
   const [statusFilter, setStatusFilter] = useState('ALL');
   const [search, setSearch] = useState('');
 
@@ -174,7 +177,7 @@ const DoctorAppointments = () => {
       {app.status === 'APPROVED' && (
         <>
           <button
-            onClick={() => handleStatusUpdate(app.id, 'COMPLETED')}
+            onClick={() => setCompleteApp(app)}
             disabled={updating === app.id || !hasStarted(app)}
             title={hasStarted(app) ? 'Mark this visit as completed' : 'Available once the appointment time has started'}
             className="flex items-center gap-1.5 px-3 py-1.5 bg-blue-50 text-blue-700 rounded-lg hover:bg-blue-100 transition-colors disabled:opacity-40 disabled:cursor-not-allowed text-xs font-semibold"
@@ -228,7 +231,7 @@ const DoctorAppointments = () => {
   }
 
   return (
-    <motion.div variants={containerVariants} initial="hidden" animate="visible" className="max-w-6xl mx-auto">
+    <motion.div variants={containerVariants} initial="hidden" animate="visible" className="w-full">
       <motion.div variants={itemVariants} className="page-header">
         <h1 className="page-title">
           <FaCalendarCheck className="text-primary-600" /> My Appointments
@@ -302,8 +305,8 @@ const DoctorAppointments = () => {
                     <motion.tr key={app.id} layout exit={{ opacity: 0 }} transition={{ duration: 0.2 }}>
                       <td><PetIdentity app={app} /></td>
                       <td className="text-ink-500">{app.ownerName || 'N/A'}</td>
-                      <td className="text-ink-500">{app.appointmentDate}</td>
-                      <td className="text-ink-500">{app.appointmentTime}</td>
+                      <td className="text-ink-500 whitespace-nowrap">{formatVisitDate(app.appointmentDate)}</td>
+                      <td className="text-ink-500 whitespace-nowrap">{formatVisitTime(app.appointmentTime)}</td>
                       <td>
                         <span className={getStatusBadge(app.status)}>{app.status}</span>
                       </td>
@@ -333,7 +336,7 @@ const DoctorAppointments = () => {
                   </div>
                   <div className="flex items-center justify-between pt-3 border-t border-ink-100">
                     <p className="text-sm text-ink-500 flex items-center gap-1.5">
-                      <FaClock className="text-primary-400 text-xs" /> {app.appointmentDate} at {app.appointmentTime}
+                      <FaClock className="text-primary-400 text-xs" /> {formatVisitDate(app.appointmentDate)} · {formatVisitTime(app.appointmentTime)}
                     </p>
                     <ActionButtons app={app} />
                   </div>
@@ -368,7 +371,7 @@ const DoctorAppointments = () => {
               <div className="mt-4 rounded-xl bg-ink-50 p-3 text-sm text-ink-600 space-y-1">
                 <p><span className="text-ink-400">Pet:</span> <b className="text-ink-800">{reasonDialog.app.petName}</b></p>
                 <p><span className="text-ink-400">Owner:</span> <b className="text-ink-800">{reasonDialog.app.ownerName}</b></p>
-                <p><span className="text-ink-400">When:</span> <b className="text-ink-800">{reasonDialog.app.appointmentDate} at {reasonDialog.app.appointmentTime}</b></p>
+                <p><span className="text-ink-400">When:</span> <b className="text-ink-800">{formatVisitDate(reasonDialog.app.appointmentDate)} · {formatVisitTime(reasonDialog.app.appointmentTime)}</b></p>
               </div>
               <p className="mt-3 text-xs text-ink-500">
                 {reasonDialog.mode === 'reject'
@@ -401,8 +404,27 @@ const DoctorAppointments = () => {
           </motion.div>
         )}
       </AnimatePresence>
+
+      {/* Complete visit window: record + prescriptions + follow-up in one go */}
+      <AnimatePresence>
+        {completeApp && (
+          <CompleteVisitModal
+            key="complete-visit"
+            app={completeApp}
+            onClose={() => setCompleteApp(null)}
+            onDone={() => { setCompleteApp(null); fetchAppointments(true); }}
+          />
+        )}
+      </AnimatePresence>
     </motion.div>
   );
 };
 
 export default DoctorAppointments;
+
+
+
+
+
+
+

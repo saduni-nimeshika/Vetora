@@ -167,6 +167,10 @@ public class AppointmentService {
         Doctor doctorProfile = doctorRepository.findByUser(doctor)
                 .orElseThrow(() -> new RuntimeException("Doctor profile not found"));
 
+        if (!doctor.isEnabled()) {
+            throw new RuntimeException("This doctor is currently unavailable.");
+        }
+
         if (!doctorProfile.isApproved()) {
             throw new RuntimeException("Doctor is not approved yet!");
         }
@@ -399,6 +403,58 @@ public class AppointmentService {
         return convertToResponseDTO(savedAppointment);
     }
 
+    // ✅ When an administrator suspends an account, its upcoming PENDING/APPROVED appointments are
+    // cancelled so nobody turns up for a visit that can no longer happen. The other person is
+    // notified (bell + e-mail). The private suspension reason is NOT shared with them.
+    @Transactional
+    public int cancelUpcomingAppointmentsForSuspendedUser(User suspended, String reason) {
+        boolean suspendedIsDoctor = suspended.getRole() != null && suspended.getRole().name().equals("DOCTOR");
+        List<Appointment> candidates = suspendedIsDoctor
+                ? appointmentRepository.findByDoctorIdOrderByAppointmentDateTimeDesc(suspended.getId())
+                : appointmentRepository.findByPetOwnerIdOrderByAppointmentDateTimeDesc(suspended.getId());
+
+        LocalDateTime now = LocalDateTime.now();
+        int cancelled = 0;
+
+        for (Appointment appointment : candidates) {
+            boolean open = appointment.getStatus() == Appointment.AppointmentStatus.PENDING
+                    || appointment.getStatus() == Appointment.AppointmentStatus.APPROVED;
+            if (!open) continue;
+            if (LocalDateTime.of(appointment.getAppointmentDate(), appointment.getAppointmentTime()).isBefore(now)) continue;
+
+            appointment.setStatus(Appointment.AppointmentStatus.CANCELLED);
+            appointment.setCancellationReason("The account was suspended by the administrator");
+            appointmentRepository.save(appointment);
+            reminderService.deactivateAppointmentReminders(appointment.getId());
+            cancelled++;
+
+            Pet pet = appointment.getPet();
+            User owner = pet.getOwner();
+            User doctor = appointment.getDoctor();
+
+            if (suspendedIsDoctor) {
+                safeNotify(owner, Notification.NotificationType.APPOINTMENT_CANCELLED,
+                        "Appointment cancelled",
+                        TextUtils.doctorLabel(doctor.getName()) + " is no longer available, so your appointment for "
+                                + describe(appointment) + " was cancelled. You can book another doctor.",
+                        "/owner/appointments", appointment.getId());
+                try {
+                    emailService.sendAppointmentCancelledToOwner(owner.getEmail(), owner.getName(), pet.getName(),
+                            doctor.getName(), appointment.getAppointmentDate(), appointment.getAppointmentTime(),
+                            "The doctor is no longer available");
+                } catch (Exception e) {
+                    logger.error("❌ Failed to send cancellation email to owner: {}", e.getMessage());
+                }
+            } else {
+                safeNotify(doctor, Notification.NotificationType.APPOINTMENT_CANCELLED,
+                        "Appointment cancelled",
+                        "The appointment for " + describe(appointment) + " was cancelled because the pet owner's account is no longer available.",
+                        "/doctor/appointments", appointment.getId());
+            }
+        }
+        return cancelled;
+    }
+
     // Trim a free-text reason and keep it within the column size (null when empty)
     private String cleanReason(String reason) {
         if (reason == null) return null;
@@ -586,6 +642,9 @@ public class AppointmentService {
         return dto;
     }
 }
+
+
+
 
 
 

@@ -42,3 +42,4 @@ public interface AppointmentRepository extends JpaRepository<Appointment, Long> 
     // Find pending appointments for doctor
     List<Appointment> findByDoctorIdAndStatusOrderByCreatedAtAsc(Long doctorId, Appointment.AppointmentStatus status);
 }
+

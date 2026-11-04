@@ -1,24 +1,17 @@
-import React, { useState, useEffect, useMemo } from 'react';
+import React, { useState, useEffect } from 'react';
+import { formatVisitDate, formatVisitTime } from '../../utils/dateFormat';
 import { Link } from 'react-router-dom';
 import { motion } from 'framer-motion';
-import { Bar } from 'react-chartjs-2';
-import {
-  Chart as ChartJS,
-  CategoryScale,
-  LinearScale,
-  BarElement,
-  Tooltip,
-} from 'chart.js';
 import api from '../../api/axios';
 import { useAuth } from '../../context/AuthContext';
 import {
   FaCalendarCheck, FaClock, FaCheckCircle, FaUserMd,
-  FaHourglassHalf, FaFileMedicalAlt, FaCalendarDay, FaPaw,
-  FaChartBar, FaArrowRight,
+  FaHourglassHalf, FaFileMedicalAlt, FaCalendarDay,
+  FaArrowRight,
 } from 'react-icons/fa';
 import { formatDoctorName } from '../../utils/doctorName';
-
-ChartJS.register(CategoryScale, LinearScale, BarElement, Tooltip);
+import DoctorAnalytics from './DoctorAnalytics';
+import PetAvatar from '../common/PetAvatar';
 
 const containerVariants = {
   hidden: { opacity: 0 },
@@ -50,6 +43,7 @@ const DoctorDashboard = () => {
   const [upcomingAppointments, setUpcomingAppointments] = useState([]);
   const [upcomingReminders, setUpcomingReminders] = useState([]);
   const [todayCount, setTodayCount] = useState(0);
+  const [allAppointments, setAllAppointments] = useState([]);
 
   useEffect(() => {
     fetchData();
@@ -95,6 +89,7 @@ const DoctorDashboard = () => {
         completed: allAppointments.filter((a) => a.status === 'COMPLETED').length,
         reminders: pendingReminders.length,
       });
+      setAllAppointments(allAppointments);
       setTodayCount(allAppointments.filter((a) => a.appointmentDate === todayISO).length);
       setUpcomingAppointments(pendingAppointments.slice(0, 5));
       setUpcomingReminders(pendingReminders.slice(0, 5));
@@ -103,28 +98,6 @@ const DoctorDashboard = () => {
     } finally {
       setLoading(false);
     }
-  };
-
-  const chartData = useMemo(() => ({
-    labels: ['Total', 'Pending', 'Completed'],
-    datasets: [
-      {
-        data: [stats.appointments, stats.pending, stats.completed],
-        backgroundColor: ['#3b82f6', '#f59e0b', '#059669'],
-        borderRadius: 8,
-        maxBarThickness: 56,
-      },
-    ],
-  }), [stats]);
-
-  const chartOptions = {
-    responsive: true,
-    maintainAspectRatio: false,
-    plugins: { legend: { display: false } },
-    scales: {
-      y: { beginAtZero: true, ticks: { precision: 0 }, grid: { color: 'rgba(0,0,0,0.05)' } },
-      x: { grid: { display: false } },
-    },
   };
 
   const initials = (user?.name || 'Dr')
@@ -143,7 +116,7 @@ const DoctorDashboard = () => {
   }
 
   return (
-    <motion.div variants={containerVariants} initial="hidden" animate="visible" className="max-w-7xl mx-auto">
+    <motion.div variants={containerVariants} initial="hidden" animate="visible" className="w-full">
       {/* Header */}
       <motion.div variants={itemVariants} className="page-header">
         <div className="flex items-center gap-3.5">
@@ -229,14 +202,9 @@ const DoctorDashboard = () => {
         })}
       </motion.div>
 
-      {/* Appointment overview chart */}
-      <motion.div variants={itemVariants} className="card mb-6">
-        <h3 className="section-title flex items-center gap-2">
-          <FaChartBar className="text-primary-600" /> Appointments Overview
-        </h3>
-        <div className="h-48">
-          <Bar data={chartData} options={chartOptions} />
-        </div>
+      {/* Monthly analytics */}
+      <motion.div variants={itemVariants}>
+        <DoctorAnalytics appointments={allAppointments} />
       </motion.div>
 
       <div className="grid lg:grid-cols-2 gap-6">
@@ -257,13 +225,11 @@ const DoctorDashboard = () => {
               {upcomingAppointments.map((appointment) => (
                 <div key={appointment.id} className="flex justify-between items-center p-3 bg-ink-50 rounded-xl">
                   <div className="flex items-center gap-3 min-w-0">
-                    <span className="w-9 h-9 rounded-lg bg-primary-100 text-primary-600 flex items-center justify-center shrink-0">
-                      <FaPaw className="text-sm" />
-                    </span>
+                    <PetAvatar src={appointment.petImage} name={appointment.petName} />
                     <div className="min-w-0">
                       <p className="font-medium text-ink-800 truncate">{appointment.petName}</p>
                       <p className="text-sm text-ink-500">
-                        {appointment.appointmentDate} at {appointment.appointmentTime}
+                        {formatVisitDate(appointment.appointmentDate)} · {formatVisitTime(appointment.appointmentTime)}
                       </p>
                     </div>
                   </div>
@@ -308,6 +274,14 @@ const DoctorDashboard = () => {
 };
 
 export default DoctorDashboard;
+
+
+
+
+
+
+
+
 
 
 

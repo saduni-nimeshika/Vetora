@@ -158,8 +158,10 @@ public class EmailService {
             message.setSubject("📋 VETORA - Account Registration Update");
             message.setText(
                     "Dear " + TextUtils.doctorLabel(doctorName) + ",\n\n" +
-                            "We regret to inform you that your VETORA registration has been rejected.\n\n" +
+                            "We are sorry to let you know that your VETORA doctor registration was not approved.\n\n" +
                             "Reason: " + (reason != null ? reason : "Verification failed") + "\n\n" +
+                            "Your details have been kept. If you believe this is a mistake, or you can provide the missing " +
+                            "information, please contact the VETORA team and we will review your registration again.\n\n" +
                             "Best Regards,\n" +
                             "VETORA Team"
             );
@@ -408,6 +410,51 @@ public class EmailService {
             logger.info("✅ Appointment cancellation email sent to owner: {}", to);
         } catch (Exception e) {
             logger.error("❌ Failed to send appointment cancellation email to owner: {}", e.getMessage());
+        }
+    }
+
+    // ✅ Account suspended by an administrator
+    @Async
+    public void sendSuspensionEmail(String to, String name, String reason) {
+        if (to == null) return;
+        try {
+            SimpleMailMessage message = new SimpleMailMessage();
+            message.setTo(to);
+            message.setSubject("⚠️ VETORA - Your Account Has Been Suspended");
+            message.setText(
+                    "Dear " + name + ",\n\n" +
+                            "Your VETORA account has been suspended by an administrator, so you can no longer log in.\n\n" +
+                            "Reason: " + (reason != null ? reason : "Not specified") + "\n\n" +
+                            "Any upcoming appointments linked to your account were cancelled. " +
+                            "If you think this is a mistake, please contact the VETORA team.\n\n" +
+                            "Best Regards,\n" +
+                            "VETORA Team"
+            );
+            mailSender.send(message);
+            logger.info("✅ Suspension email sent to: {}", to);
+        } catch (Exception e) {
+            logger.error("❌ Failed to send suspension email to: {}", to, e);
+        }
+    }
+
+    // ✅ Account re-activated by an administrator
+    @Async
+    public void sendReinstatedEmail(String to, String name) {
+        if (to == null) return;
+        try {
+            SimpleMailMessage message = new SimpleMailMessage();
+            message.setTo(to);
+            message.setSubject("✅ VETORA - Your Account Is Active Again");
+            message.setText(
+                    "Dear " + name + ",\n\n" +
+                            "Good news: your VETORA account has been re-activated and you can log in again.\n\n" +
+                            "Best Regards,\n" +
+                            "VETORA Team"
+            );
+            mailSender.send(message);
+            logger.info("✅ Reinstatement email sent to: {}", to);
+        } catch (Exception e) {
+            logger.error("❌ Failed to send reinstatement email to: {}", to, e);
         }
     }
 }

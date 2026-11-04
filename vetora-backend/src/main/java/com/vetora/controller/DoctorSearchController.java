@@ -130,7 +130,7 @@ public class DoctorSearchController {
             @RequestParam(required = false) Double lon,
             @RequestParam(required = false) Double radius
     ) {
-        List<Doctor> doctors = doctorRepository.findByApprovedTrue();
+        List<Doctor> doctors = approvedActiveDoctors();
 
         List<Map<String, Object>> results = doctors.stream()
                 .filter(d -> district == null || district.isBlank()
@@ -179,6 +179,7 @@ public class DoctorSearchController {
     ) {
         return doctorRepository.findById(id)
                 .filter(Doctor::isApproved)
+                .filter(d -> d.getUser() == null || d.getUser().isEnabled())
                 .map(d -> ResponseEntity.ok((Object) toSafeMap(d, lat, lon)))
                 .orElseGet(() -> {
                     Map<String, String> error = new HashMap<>();
@@ -190,7 +191,7 @@ public class DoctorSearchController {
     // ✅ Get doctors by specialisation
     @GetMapping("/doctors/specialisation/{specialisation}")
     public ResponseEntity<?> getDoctorsBySpecialisation(@PathVariable String specialisation) {
-        List<Map<String, Object>> results = doctorRepository.findByApprovedTrue()
+        List<Map<String, Object>> results = approvedActiveDoctors()
                 .stream()
                 .filter(d -> d.getSpecialisation() != null &&
                         d.getSpecialisation().toLowerCase().contains(specialisation.toLowerCase()))
@@ -207,7 +208,7 @@ public class DoctorSearchController {
     // ✅ Get doctors by city
     @GetMapping("/doctors/city/{city}")
     public ResponseEntity<?> getDoctorsByCity(@PathVariable String city) {
-        List<Map<String, Object>> results = doctorRepository.findByApprovedTrue()
+        List<Map<String, Object>> results = approvedActiveDoctors()
                 .stream()
                 .filter(d -> d.getCity() != null &&
                         d.getCity().toLowerCase().contains(city.toLowerCase()))
@@ -220,7 +221,20 @@ public class DoctorSearchController {
 
         return ResponseEntity.ok(response);
     }
+
+    // Approved doctors whose account has not been suspended by an administrator
+    private List<Doctor> approvedActiveDoctors() {
+        return doctorRepository.findByApprovedTrue().stream()
+                .filter(d -> d.getUser() == null || d.getUser().isEnabled())
+                .collect(java.util.stream.Collectors.toList());
+    }
 }
+
+
+
+
+
+
 
 
 

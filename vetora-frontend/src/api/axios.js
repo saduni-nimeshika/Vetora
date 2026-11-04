@@ -27,4 +27,23 @@ api.interceptors.request.use(
   (error) => Promise.reject(error)
 );
 
+// A 401 flagged "sessionInvalid" means the token expired or the account was suspended/removed:
+// clear the saved login and send the person back to the login page with the reason.
+api.interceptors.response.use(
+  (response) => response,
+  (error) => {
+    const data = error.response?.data;
+    if (error.response?.status === 401 && data?.sessionInvalid) {
+      localStorage.removeItem('token');
+      localStorage.removeItem('user');
+      delete api.defaults.headers.common['Authorization'];
+      sessionStorage.setItem('authNotice', data.error || 'Please log in again.');
+      if (window.location.pathname !== '/login') {
+        window.location.href = '/login';
+      }
+    }
+    return Promise.reject(error);
+  }
+);
+
 export default api;

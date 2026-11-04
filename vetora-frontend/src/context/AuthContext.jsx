@@ -17,6 +17,12 @@ export const AuthProvider = ({ children }) => {
       setUser(JSON.parse(userData));
       api.defaults.headers.common['Authorization'] = `Bearer ${token}`;
     }
+    // Message left by the axios interceptor (session expired / account suspended)
+    const notice = sessionStorage.getItem('authNotice');
+    if (notice) {
+      sessionStorage.removeItem('authNotice');
+      toast.error(notice, { duration: 8000 });
+    }
     setLoading(false);
   }, []);
 
@@ -39,7 +45,8 @@ export const AuthProvider = ({ children }) => {
       // specific reasons like "Email not verified!" were silently swallowed
       // and replaced with a generic "Login failed" toast.
       const errorMessage = error.response?.data?.error || error.response?.data?.message || 'Login failed';
-      toast.error(errorMessage);
+      // Long explanations (suspension / rejected registration with a reason) stay on screen longer
+      toast.error(errorMessage, { duration: errorMessage.length > 70 ? 9000 : 4000 });
       return { success: false, error: errorMessage };
     }
   };

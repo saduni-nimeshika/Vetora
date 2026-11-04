@@ -37,12 +37,14 @@ const PatientsList = () => {
           petId: a.petId,
           petName: a.petName,
           petSpecies: a.petSpecies,
+          petImage: a.petImage,
           ownerName: a.ownerName,
           lastVisit: a.appointmentDate,
           visitCount: 1,
         });
       } else {
         existing.visitCount += 1;
+        if (!existing.petImage && a.petImage) existing.petImage = a.petImage;
         if (isNewer) existing.lastVisit = a.appointmentDate;
       }
     });
@@ -56,7 +58,7 @@ const PatientsList = () => {
   );
 
   return (
-    <div className="max-w-5xl mx-auto animate-slideUp">
+    <div className="w-full animate-slideUp">
       <div className="page-header">
         <div>
           <h1 className="page-title">
@@ -95,9 +97,17 @@ const PatientsList = () => {
         <div className="grid sm:grid-cols-2 gap-4">
           {filtered.map((p) => (
             <Link key={p.petId} to={`/doctor/patients/${p.petId}`} className="card-hover flex items-center gap-4">
-              <span className="avatar w-14 h-14 bg-primary-100 text-primary-700 text-xl shrink-0">
-                🐾
-              </span>
+              {p.petImage ? (
+                <img
+                  src={p.petImage}
+                  alt={p.petName}
+                  className="w-14 h-14 rounded-2xl object-cover shrink-0 ring-2 ring-white shadow-soft"
+                />
+              ) : (
+                <span className="avatar w-14 h-14 rounded-2xl bg-primary-100 text-primary-700 text-xl shrink-0">
+                  🐾
+                </span>
+              )}
               <div className="flex-1 min-w-0">
                 <h3 className="font-semibold text-ink-800 truncate">{p.petName}</h3>
                 <p className="text-sm text-ink-500 truncate">{p.petSpecies}</p>
@@ -118,3 +128,4 @@ const PatientsList = () => {
 };
 
 export default PatientsList;
+

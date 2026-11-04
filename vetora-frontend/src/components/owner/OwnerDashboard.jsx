@@ -19,6 +19,7 @@ import {
   FaChartBar, FaEdit,
 } from 'react-icons/fa';
 import { formatDoctorName } from '../../utils/doctorName';
+import { formatVisitDate, formatVisitTime } from '../../utils/dateFormat';
 
 ChartJS.register(CategoryScale, LinearScale, BarElement, Tooltip, Legend);
 
@@ -165,7 +166,7 @@ const OwnerDashboard = () => {
   }
 
   return (
-    <motion.div variants={containerVariants} initial="hidden" animate="visible" className="max-w-7xl mx-auto">
+    <motion.div variants={containerVariants} initial="hidden" animate="visible" className="w-full">
       {/* Header */}
       <motion.div variants={itemVariants} className="flex flex-col lg:flex-row justify-between items-start lg:items-center gap-4 mb-6">
         <div>
@@ -437,12 +438,20 @@ const OwnerDashboard = () => {
                   {petAppointments.slice(0, 4).map((a) => (
                     <div key={a.id} className="flex items-center justify-between p-3 bg-ink-50 rounded-xl">
                       <div className="flex items-center gap-3">
-                        <span className="w-9 h-9 rounded-lg bg-primary-100 text-primary-600 flex items-center justify-center shrink-0">
-                          <FaUserMd className="text-sm" />
+                        <span className="w-11 h-11 rounded-xl bg-primary-100 text-primary-600 flex items-center justify-center shrink-0 overflow-hidden">
+                          {a.doctorImage && a.doctorImage !== 'default-avatar.png' ? (
+                            <img src={a.doctorImage} alt={a.doctorName} className="w-full h-full object-cover" />
+                          ) : (
+                            <FaUserMd className="text-base" />
+                          )}
                         </span>
-                        <div>
-                          <p className="font-semibold text-ink-800 text-sm">{formatDoctorName(a.doctorName)}</p>
-                          <p className="text-xs text-ink-400">{a.appointmentDate} at {a.appointmentTime}</p>
+                        <div className="min-w-0">
+                          <p className="font-semibold text-ink-800 text-sm truncate">{formatDoctorName(a.doctorName)}</p>
+                          <p className="text-xs text-ink-500 mt-0.5">
+                            {formatVisitDate(a.appointmentDate)}
+                            <span className="mx-1.5 text-ink-300">&middot;</span>
+                            <span className="font-medium text-ink-600">{formatVisitTime(a.appointmentTime)}</span>
+                          </p>
                         </div>
                       </div>
                       <span className={getStatusBadge(a.status)}>{a.status}</span>
@@ -480,6 +489,11 @@ const OwnerDashboard = () => {
 };
 
 export default OwnerDashboard;
+
+
+
+
+
 
 
 

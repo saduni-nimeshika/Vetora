@@ -31,6 +31,11 @@ public class MedicalRecord {
     @Column(name = "record_date")
     private LocalDateTime recordDate;
 
+    // Set when the record was created through "Complete visit" (nullable for older / manual records)
+    @ManyToOne(fetch = FetchType.LAZY)
+    @JoinColumn(name = "appointment_id")
+    private Appointment appointment;
+
     @Column(name = "created_at", updatable = false)
     private LocalDateTime createdAt;
 
@@ -78,4 +83,7 @@ public class MedicalRecord {
 
     public LocalDateTime getUpdatedAt() { return updatedAt; }
     public void setUpdatedAt(LocalDateTime updatedAt) { this.updatedAt = updatedAt; }
+
+    public Appointment getAppointment() { return appointment; }
+    public void setAppointment(Appointment appointment) { this.appointment = appointment; }
 }

@@ -191,7 +191,7 @@ const DoctorProfileView = () => {
   const hasRealImage = displayImage && displayImage !== 'default-avatar.png';
 
   return (
-    <motion.div variants={containerVariants} initial="hidden" animate="visible" className="max-w-5xl mx-auto">
+    <motion.div variants={containerVariants} initial="hidden" animate="visible" className="w-full">
       <motion.div variants={itemVariants} className="page-header">
         <div className="flex items-center gap-4">
           <button
@@ -552,6 +552,10 @@ const DoctorProfileView = () => {
 };
 
 export default DoctorProfileView;
+
+
+
+
 
 
 

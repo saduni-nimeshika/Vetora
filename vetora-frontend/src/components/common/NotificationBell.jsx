@@ -21,7 +21,12 @@ const typeStyle = {
 };
 const fallbackStyle = { icon: <FaBell />, cls: 'bg-ink-100 text-ink-500' };
 
-const NotificationBell = () => {
+const NotificationBell = ({ tone = 'onGreen' }) => {
+  // 'onGreen' = white icon on the green top bar, 'onWhite' = dark icon on the white sidebar-layout top bar
+  const onWhite = tone === 'onWhite';
+  const btnTone = onWhite ? 'text-ink-500 hover:text-ink-800 hover:bg-ink-100' : 'text-white/85 hover:text-white hover:bg-white/10';
+  const openTone = onWhite ? 'text-ink-800' : 'text-white';
+  const ringTone = onWhite ? 'ring-white' : 'ring-primary-600';
   const navigate = useNavigate();
   const [open, setOpen] = useState(false);
   const [items, setItems] = useState([]);
@@ -115,13 +120,13 @@ const NotificationBell = () => {
         type="button"
         onClick={toggle}
         aria-label="Notifications"
-        className={`relative w-10 h-10 rounded-lg flex items-center justify-center text-white/85 hover:text-white hover:bg-white/10 transition-all duration-200 ${
-          open ? 'text-white' : ''
+        className={`relative w-10 h-10 rounded-lg flex items-center justify-center ${btnTone} transition-all duration-200 ${
+          open ? openTone : ''
         }`}
       >
         <FaBell className="text-lg" />
         {unread > 0 && (
-          <span className="absolute -top-1 -right-1 min-w-[18px] h-[18px] px-1 rounded-full bg-red-500 text-white text-[10px] font-bold flex items-center justify-center ring-2 ring-primary-600">
+          <span className={`absolute -top-1 -right-1 min-w-[18px] h-[18px] px-1 rounded-full bg-red-500 text-white text-[10px] font-bold flex items-center justify-center ring-2 ${ringTone}`}>
             {unread > 99 ? '99+' : unread}
           </span>
         )}
@@ -187,4 +192,8 @@ const NotificationBell = () => {
 };
 
 export default NotificationBell;
+
+
+
+
 

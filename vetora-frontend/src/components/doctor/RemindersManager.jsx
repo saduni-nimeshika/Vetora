@@ -103,7 +103,7 @@ const RemindersManager = () => {
   };
 
   return (
-    <div className="max-w-5xl mx-auto animate-slideUp">
+    <div className="w-full animate-slideUp">
       <div className="page-header">
         <div>
           <h1 className="page-title">
@@ -280,6 +280,8 @@ const RemindersManager = () => {
 };
 
 export default RemindersManager;
+
+
 
 
 

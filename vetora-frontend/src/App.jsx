@@ -2,7 +2,7 @@ import React from 'react';
 import { BrowserRouter, Routes, Route } from 'react-router-dom';
 import { Toaster } from 'react-hot-toast';
 import { AuthProvider } from './context/AuthContext';
-import Navbar from './components/common/Navbar';
+import AppShell from './components/common/AppShell';
 import PrivateRoute from './components/common/PrivateRoute';
 
 // Pages
@@ -20,6 +20,8 @@ import AdminDashboard from './components/admin/AdminDashboard';
 import PendingDoctors from './components/admin/PendingDoctors';
 import UsersList from './components/admin/UsersList';
 import AllAppointments from './components/admin/AllAppointments';
+import AdminAnalytics from './components/admin/AdminAnalytics';
+import NotFound from './pages/NotFound';
 
 // Doctor Components
 import DoctorDashboard from './components/doctor/DoctorDashboard';
@@ -50,9 +52,7 @@ function App() {
   return (
     <AuthProvider>
       <BrowserRouter>
-        <div className="min-h-screen flex flex-col bg-ink-50">
-          <Navbar />
-          <main className="page-container py-6 sm:py-8 flex-1 w-full animate-fadeIn">
+        <AppShell>
             <Routes>
               {/* Public Routes */}
               <Route path="/" element={<Home />} />
@@ -95,6 +95,11 @@ function App() {
               <Route path="/admin/appointments" element={
                 <PrivateRoute allowedRoles={['ADMIN']}>
                   <AllAppointments />
+                </PrivateRoute>
+              } />
+              <Route path="/admin/analytics" element={
+                <PrivateRoute allowedRoles={['ADMIN']}>
+                  <AdminAnalytics />
                 </PrivateRoute>
               } />
               
@@ -208,8 +213,9 @@ function App() {
                   <PrescriptionsList />
                 </PrivateRoute>
               } />
+              <Route path="*" element={<NotFound />} />
             </Routes>
-          </main>
+        </AppShell>
           <Toaster 
             position="top-right"
             toastOptions={{
@@ -222,7 +228,6 @@ function App() {
               },
             }}
           />
-        </div>
       </BrowserRouter>
     </AuthProvider>
   );

@@ -221,7 +221,7 @@ const BookAppointment = () => {
   }
 
   return (
-    <motion.div variants={containerVariants} initial="hidden" animate="visible" className="max-w-5xl mx-auto">
+    <motion.div variants={containerVariants} initial="hidden" animate="visible" className="w-full">
       <motion.div variants={itemVariants} className="flex items-center gap-4 mb-6">
         <Link to="/owner/appointments" className="text-ink-500 hover:text-ink-800">
           <FaArrowLeft />
@@ -419,6 +419,10 @@ const BookAppointment = () => {
 };
 
 export default BookAppointment;
+
+
+
+
 
 
 

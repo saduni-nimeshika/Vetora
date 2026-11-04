@@ -63,7 +63,7 @@ const PetList = () => {
   }
 
   return (
-    <motion.div variants={containerVariants} initial="hidden" animate="visible" className="max-w-6xl mx-auto">
+    <motion.div variants={containerVariants} initial="hidden" animate="visible" className="w-full">
       <motion.div variants={itemVariants} className="page-header">
         <h1 className="text-2xl font-extrabold text-ink-900 font-display flex items-center gap-2.5">
           <span className="w-10 h-10 rounded-xl bg-primary-100 text-primary-600 flex items-center justify-center">
@@ -157,3 +157,4 @@ const PetList = () => {
 };
 
 export default PetList;
+

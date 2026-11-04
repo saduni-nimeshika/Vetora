@@ -1,8 +1,10 @@
 import React, { useState, useEffect, useMemo } from 'react';
+import { formatVisitDate, formatVisitTime } from '../../utils/dateFormat';
 import { motion } from 'framer-motion';
 import api from '../../api/axios';
 import { FaCalendar } from 'react-icons/fa';
 import { formatDoctorName } from '../../utils/doctorName';
+import PetAvatar from '../common/PetAvatar';
 
 const containerVariants = {
   hidden: { opacity: 0 },
@@ -66,7 +68,7 @@ const AllAppointments = () => {
   }
 
   return (
-    <motion.div variants={containerVariants} initial="hidden" animate="visible" className="max-w-6xl mx-auto">
+    <motion.div variants={containerVariants} initial="hidden" animate="visible" className="w-full">
       <motion.div variants={itemVariants} className="page-header">
         <h1 className="page-title">
           <FaCalendar className="text-primary-600" /> All Appointments
@@ -120,11 +122,16 @@ const AllAppointments = () => {
               <tbody>
                 {filtered.map((app) => (
                   <tr key={app.id} className="border-t border-ink-100 hover:bg-ink-50">
-                    <td className="p-3 font-semibold text-ink-800">{app.petName}</td>
+                    <td className="p-3">
+                      <div className="flex items-center gap-2.5">
+                        <PetAvatar src={app.petImage} name={app.petName} className="w-8 h-8" />
+                        <span className="font-semibold text-ink-800">{app.petName}</span>
+                      </div>
+                    </td>
                     <td className="p-3 text-ink-600">{formatDoctorName(app.doctorName)}</td>
                     <td className="p-3 text-ink-600">{app.ownerName || 'N/A'}</td>
-                    <td className="p-3 text-ink-600">{app.appointmentDate}</td>
-                    <td className="p-3 text-ink-600">{app.appointmentTime}</td>
+                    <td className="p-3 text-ink-600 whitespace-nowrap">{formatVisitDate(app.appointmentDate)}</td>
+                    <td className="p-3 text-ink-600 whitespace-nowrap">{formatVisitTime(app.appointmentTime)}</td>
                     <td className="p-3">
                       <span className={getStatusBadge(app.status)}>{app.status}</span>
                     </td>
@@ -140,4 +147,8 @@ const AllAppointments = () => {
 };
 
 export default AllAppointments;
+
+
+
+
 

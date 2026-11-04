@@ -78,12 +78,24 @@ public class SecurityConfig {
                         .requestMatchers("/api/v1/owner/appointments/**").hasRole("PET_OWNER")
                         .requestMatchers("/api/v1/owner/prescriptions/**").hasRole("PET_OWNER")
                         .requestMatchers("/api/v1/owner/doctors/**").hasRole("PET_OWNER")
+                        .requestMatchers("/api/v1/owner/reports/**").hasRole("PET_OWNER")
+
+
 
                         .anyRequest().authenticated()
                 )
                 .sessionManagement(session -> session
                         .sessionCreationPolicy(SessionCreationPolicy.STATELESS)
                 )
+                // Not logged in / token expired / account suspended -> 401 with a clear message,
+                // so the front end can send the user back to the login page (403 stays "not allowed").
+                .exceptionHandling(ex -> ex.authenticationEntryPoint((request, response, authException) -> {
+                    Object detail = request.getAttribute("auth.error");
+                    String message = detail != null ? detail.toString() : "Please log in to continue.";
+                    response.setStatus(401);
+                    response.setContentType("application/json;charset=UTF-8");
+                    response.getWriter().write("{\"error\":\"" + message + "\",\"sessionInvalid\":true}");
+                }))
                 .addFilterBefore(jwtAuthFilter, UsernamePasswordAuthenticationFilter.class);
 
         return http.build();

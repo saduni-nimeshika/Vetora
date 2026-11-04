@@ -136,9 +136,19 @@ public class UserController {
             if (user.getRole() == Role.DOCTOR) {
                 Optional<Doctor> doctorOptional = doctorRepository.findByUser(user);
                 if (doctorOptional.isPresent() && !doctorOptional.get().isApproved()) {
+                    Doctor reviewedDoctor = doctorOptional.get();
                     Map<String, String> response = new HashMap<>();
-                    response.put("error", "Account pending admin approval!");
-                    response.put("message", "Your account is pending Admin approval. Please try again later.");
+                    if (reviewedDoctor.isRejectedFlag()) {
+                        String why = reviewedDoctor.getRejectionReason() != null
+                                ? reviewedDoctor.getRejectionReason() : "No reason was recorded";
+                        String text = "Your registration was not approved. Reason: " + why
+                                + ". Please contact the VETORA team if you think this is a mistake.";
+                        response.put("error", text);
+                        response.put("message", text);
+                    } else {
+                        response.put("error", "Account pending admin approval!");
+                        response.put("message", "Your account is pending Admin approval. Please try again later.");
+                    }
                     return ResponseEntity.status(HttpStatus.FORBIDDEN).body(response);
                 }
             }
@@ -158,6 +168,20 @@ public class UserController {
 
             return ResponseEntity.ok(authResponse);
 
+        } catch (org.springframework.security.authentication.DisabledException e) {
+            // The account exists but an administrator suspended it - tell the user why
+            String text = "Your account has been suspended.";
+            try {
+                User suspended = userService.findByEmail(loginRequest.getEmail().trim());
+                if (suspended.getSuspensionReason() != null) {
+                    text += " Reason: " + suspended.getSuspensionReason() + ".";
+                }
+            } catch (Exception ignored) {
+                // fall back to the generic text
+            }
+            Map<String, String> errorResponse = new HashMap<>();
+            errorResponse.put("error", text + " Please contact the VETORA team.");
+            return ResponseEntity.status(HttpStatus.FORBIDDEN).body(errorResponse);
         } catch (Exception e) {
             Map<String, String> errorResponse = new HashMap<>();
             errorResponse.put("error", "Invalid email or password!");

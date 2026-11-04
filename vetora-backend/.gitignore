@@ -31,3 +31,6 @@ build/
 
 ### VS Code ###
 .vscode/
+
+### Vetora: uploaded medical report files (private data - never commit) ###
+/data/

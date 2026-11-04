@@ -1,4 +1,5 @@
 import React, { useState, useEffect, useMemo } from 'react';
+import { formatVisitDate, formatVisitTime } from '../../utils/dateFormat';
 import { Link } from 'react-router-dom';
 import { motion, AnimatePresence } from 'framer-motion';
 import api from '../../api/axios';
@@ -131,7 +132,7 @@ const AppointmentsList = () => {
   }
 
   return (
-    <motion.div variants={containerVariants} initial="hidden" animate="visible" className="max-w-6xl mx-auto">
+    <motion.div variants={containerVariants} initial="hidden" animate="visible" className="w-full">
       <motion.div variants={itemVariants} className="page-header">
         <h1 className="text-2xl font-extrabold text-ink-900 font-display flex items-center gap-2.5">
           <span className="w-10 h-10 rounded-xl bg-primary-100 text-primary-600 flex items-center justify-center">
@@ -235,8 +236,8 @@ const AppointmentsList = () => {
                           </div>
                         )}
                       </td>
-                      <td>{app.appointmentDate}</td>
-                      <td>{app.appointmentTime}</td>
+                      <td className="whitespace-nowrap">{formatVisitDate(app.appointmentDate)}</td>
+                      <td className="whitespace-nowrap">{formatVisitTime(app.appointmentTime)}</td>
                       <td>
                         <span className={getStatusBadge(app.status)}>{app.status}</span>
                         {reasonText(app) && (
@@ -304,7 +305,7 @@ const AppointmentsList = () => {
                   )}
                   <div className="flex items-center justify-between pt-3 border-t border-ink-100">
                     <p className="text-sm text-ink-500 flex items-center gap-1.5">
-                      <FaClock className="text-primary-400 text-xs" /> {app.appointmentDate} at {app.appointmentTime}
+                      <FaClock className="text-primary-400 text-xs" /> {formatVisitDate(app.appointmentDate)} · {formatVisitTime(app.appointmentTime)}
                     </p>
                     {canCancel(app) && (
                       <button
@@ -345,7 +346,7 @@ const AppointmentsList = () => {
               <div className="mt-4 rounded-xl bg-ink-50 p-3 text-sm text-ink-600 space-y-1">
                 <p><span className="text-ink-400">Pet:</span> <b className="text-ink-800">{cancelTarget.petName}</b></p>
                 <p><span className="text-ink-400">Doctor:</span> <b className="text-ink-800">{formatDoctorName(cancelTarget.doctorName)}</b></p>
-                <p><span className="text-ink-400">When:</span> <b className="text-ink-800">{cancelTarget.appointmentDate} at {cancelTarget.appointmentTime}</b></p>
+                <p><span className="text-ink-400">When:</span> <b className="text-ink-800">{formatVisitDate(cancelTarget.appointmentDate)} · {formatVisitTime(cancelTarget.appointmentTime)}</b></p>
                 <p><span className="text-ink-400">Status:</span> <b className="text-ink-800">{cancelTarget.status}</b></p>
               </div>
 
@@ -402,6 +403,10 @@ const AppointmentsList = () => {
 };
 
 export default AppointmentsList;
+
+
+
+
 
 
 

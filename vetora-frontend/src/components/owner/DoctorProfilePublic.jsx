@@ -101,7 +101,7 @@ const DoctorProfilePublic = () => {
   const bookingUrl = `/owner/appointments/book?doctorId=${doctor.user?.id}&doctorName=${encodeURIComponent(formatDoctorName(doctor.user?.name))}`;
 
   return (
-    <div className="max-w-4xl mx-auto animate-slideUp">
+    <div className="w-full animate-slideUp">
       <Link to="/search-doctors" className="inline-flex items-center gap-2 text-ink-500 hover:text-ink-800 mb-4 text-sm font-medium">
         <FaArrowLeft /> Back to search
       </Link>
@@ -260,6 +260,7 @@ const DoctorProfilePublic = () => {
 };
 
 export default DoctorProfilePublic;
+
 
 
 

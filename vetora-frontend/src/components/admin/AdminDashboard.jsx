@@ -1,9 +1,11 @@
-import React, { useState, useEffect } from 'react';
+import React, { useState, useEffect, useMemo } from 'react';
 import { Link } from 'react-router-dom';
 import { motion } from 'framer-motion';
 import toast from 'react-hot-toast';
 import api from '../../api/axios';
 import { useAuth } from '../../context/AuthContext';
+import RegistrationsBar from './RegistrationsBar';
+import { computeAnalytics } from './analyticsUtils';
 import {
   FaUsers, FaStethoscope, FaCalendar, FaPaw, FaUserClock,
   FaUserCheck, FaUserTimes, FaArrowRight, FaCrown,
@@ -29,6 +31,8 @@ const AdminDashboard = () => {
   });
   const [loading, setLoading] = useState(true);
   const [pendingDoctors, setPendingDoctors] = useState([]);
+  // User list (already fetched for the stat cards) — feeds the registrations chart
+  const [allUsers, setAllUsers] = useState([]);
 
   useEffect(() => {
     fetchData();
@@ -53,6 +57,7 @@ const AdminDashboard = () => {
         doctors: doctorsRes.data?.length || 0
       });
       setPendingDoctors(pendingRes.data || []);
+      setAllUsers(usersRes.data || []);
     } catch (error) {
       console.error('Error fetching data:', error);
     } finally {
@@ -76,20 +81,7 @@ const AdminDashboard = () => {
     }
   };
 
-  const handleReject = async (doctorId) => {
-    try {
-      await api.delete(`/api/v1/admin/doctors/${doctorId}/reject`);
-      setPendingDoctors(pendingDoctors.filter(d => d.id !== doctorId));
-      setStats(prev => ({
-        ...prev,
-        pendingDoctors: prev.pendingDoctors - 1
-      }));
-      toast.success('Doctor rejected successfully!');
-    } catch (error) {
-      console.error('Error rejecting doctor:', error);
-      toast.error('Failed to reject doctor');
-    }
-  };
+  const regData = useMemo(() => computeAnalytics(allUsers, [], [], 6), [allUsers]);
 
   if (loading) {
     return (
@@ -132,7 +124,7 @@ const AdminDashboard = () => {
   ];
 
   return (
-    <motion.div variants={containerVariants} initial="hidden" animate="visible" className="max-w-7xl mx-auto">
+    <motion.div variants={containerVariants} initial="hidden" animate="visible" className="w-full">
       {/* Header */}
       <motion.div variants={itemVariants} className="mb-8">
         <h1 className="text-2xl sm:text-3xl font-extrabold text-ink-900 font-display flex items-center gap-2.5">
@@ -152,6 +144,25 @@ const AdminDashboard = () => {
             </div>
           </div>
         ))}
+      </motion.div>
+
+      {/* Registrations chart (full analytics + reports live on their own page) */}
+      <motion.div variants={itemVariants} className="card mb-8">
+        <div className="flex flex-col sm:flex-row sm:items-start sm:justify-between gap-2 mb-4">
+          <div>
+            <h3 className="font-bold text-ink-900 font-display">User Registrations</h3>
+            <p className="text-xs text-ink-400">
+              {regData.regs.cur} new sign-ups in the last 6 months
+            </p>
+          </div>
+          <Link
+            to="/admin/analytics"
+            className="inline-flex items-center gap-1.5 text-primary-600 hover:underline text-sm font-medium"
+          >
+            Full analytics &amp; reports <FaArrowRight className="text-xs" />
+          </Link>
+        </div>
+        <div className="h-64"><RegistrationsBar d={regData} /></div>
       </motion.div>
 
       {/* Quick Actions */}
@@ -196,12 +207,13 @@ const AdminDashboard = () => {
                   >
                     <FaUserCheck /> Approve
                   </button>
-                  <button
-                    onClick={() => handleReject(doctor.id)}
+                  <Link
+                    to="/admin/pending-doctors"
                     className="btn-danger btn-sm"
+                    title="Rejecting needs a reason, which you enter on the Doctor Approvals page"
                   >
                     <FaUserTimes /> Reject
-                  </button>
+                  </Link>
                 </div>
               </div>
             ))}
@@ -225,3 +237,5 @@ const AdminDashboard = () => {
 };
 
 export default AdminDashboard;
+
+
