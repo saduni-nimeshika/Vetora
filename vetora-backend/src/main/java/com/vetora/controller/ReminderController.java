@@ -95,7 +95,7 @@ public class ReminderController {
     @GetMapping("/doctor/reminders/pet/{petId}")
     public ResponseEntity<?> getRemindersByPet(@PathVariable Long petId) {
         try {
-            List<ReminderResponseDTO> reminders = reminderService.getRemindersByPet(petId);
+            List<ReminderResponseDTO> reminders = reminderService.getRemindersByPetForDoctor(petId, getCurrentUserEmail());
 
             Map<String, Object> response = new HashMap<>();
             response.put("reminders", reminders);
@@ -112,7 +112,7 @@ public class ReminderController {
     @GetMapping("/doctor/reminders/upcoming/{petId}")
     public ResponseEntity<?> getUpcomingReminders(@PathVariable Long petId) {
         try {
-            List<ReminderResponseDTO> reminders = reminderService.getUpcomingReminders(petId);
+            List<ReminderResponseDTO> reminders = reminderService.getUpcomingRemindersForDoctor(petId, getCurrentUserEmail());
 
             Map<String, Object> response = new HashMap<>();
             response.put("reminders", reminders);

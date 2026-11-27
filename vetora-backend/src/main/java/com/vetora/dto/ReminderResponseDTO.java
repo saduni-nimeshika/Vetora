@@ -9,6 +9,7 @@ public class ReminderResponseDTO {
     private Long petId;
     private String petName;
     private String petSpecies;
+    private String petImage;
     private Long doctorId;
     private String doctorName;
     private Reminder.ReminderType type;
@@ -23,7 +24,7 @@ public class ReminderResponseDTO {
 
     public ReminderResponseDTO() {}
 
-    public ReminderResponseDTO(Long id, Long petId, String petName, String petSpecies,
+    public ReminderResponseDTO(Long id, Long petId, String petName, String petSpecies, String petImage,
                                Long doctorId, String doctorName, Reminder.ReminderType type,
                                LocalDateTime reminderDateTime, String message,
                                Boolean isSent, Boolean isRecurring, Integer recurrenceInterval,
@@ -32,6 +33,7 @@ public class ReminderResponseDTO {
         this.petId = petId;
         this.petName = petName;
         this.petSpecies = petSpecies;
+        this.petImage = petImage;
         this.doctorId = doctorId;
         this.doctorName = doctorName;
         this.type = type;
@@ -51,6 +53,9 @@ public class ReminderResponseDTO {
 
     public Long getPetId() { return petId; }
     public void setPetId(Long petId) { this.petId = petId; }
+
+    public String getPetImage() { return petImage; }
+    public void setPetImage(String petImage) { this.petImage = petImage; }
 
     public String getPetName() { return petName; }
     public void setPetName(String petName) { this.petName = petName; }
@@ -91,3 +96,4 @@ public class ReminderResponseDTO {
     public LocalDateTime getUpdatedAt() { return updatedAt; }
     public void setUpdatedAt(LocalDateTime updatedAt) { this.updatedAt = updatedAt; }
 }
+

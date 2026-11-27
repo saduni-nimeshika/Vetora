@@ -16,7 +16,9 @@ public class Notification {
         APPOINTMENT_REJECTED,
         APPOINTMENT_CANCELLED,
         APPOINTMENT_COMPLETED,
-        REMINDER
+        REMINDER,
+        PRESCRIPTION_ADDED,
+        PRESCRIPTION_UPDATED
     }
 
     @Id
@@ -28,8 +30,9 @@ public class Notification {
     @JoinColumn(name = "user_id", nullable = false)
     private User user;
 
+    // VARCHAR (not a MySQL ENUM) so new notification types never need a table change
     @Enumerated(EnumType.STRING)
-    @Column(nullable = false, length = 40)
+    @Column(nullable = false, length = 40, columnDefinition = "VARCHAR(40)")
     private NotificationType type;
 
     @Column(nullable = false)

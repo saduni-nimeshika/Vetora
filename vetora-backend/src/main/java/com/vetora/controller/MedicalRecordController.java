@@ -145,6 +145,42 @@ public class MedicalRecordController {
         }
     }
 
+    // ✅ Deleted medical records of a pet (written by the current doctor)
+    @GetMapping("/doctor/medical-records/pet/{petId}/deleted")
+    public ResponseEntity<?> getDeletedMedicalRecords(@PathVariable Long petId) {
+        try {
+            List<MedicalRecordResponseDTO> records =
+                    medicalRecordService.getDeletedMedicalRecordsByPet(petId, getCurrentUserEmail());
+
+            Map<String, Object> response = new HashMap<>();
+            response.put("records", records);
+            response.put("count", records.size());
+            return ResponseEntity.ok(response);
+        } catch (RuntimeException e) {
+            Map<String, String> errorResponse = new HashMap<>();
+            errorResponse.put("error", e.getMessage());
+            return ResponseEntity.status(HttpStatus.BAD_REQUEST).body(errorResponse);
+        }
+    }
+
+    // ✅ Restore a deleted medical record (Doctor who wrote it, or Admin)
+    @PutMapping("/doctor/medical-records/{recordId}/restore")
+    public ResponseEntity<?> restoreMedicalRecord(@PathVariable Long recordId) {
+        try {
+            MedicalRecordResponseDTO record =
+                    medicalRecordService.restoreMedicalRecord(recordId, getCurrentUserEmail(), isAdmin());
+
+            Map<String, Object> response = new HashMap<>();
+            response.put("record", record);
+            response.put("message", "✅ Medical record restored successfully!");
+            return ResponseEntity.ok(response);
+        } catch (RuntimeException e) {
+            Map<String, String> errorResponse = new HashMap<>();
+            errorResponse.put("error", e.getMessage());
+            return ResponseEntity.status(HttpStatus.BAD_REQUEST).body(errorResponse);
+        }
+    }
+
     // ========== PET OWNER ENDPOINTS ==========
 
     // ✅ FR-37: Get Medical Records by Pet (Pet Owner)

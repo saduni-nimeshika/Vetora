@@ -158,7 +158,7 @@ const EditPet = () => {
   }
 
   return (
-    <div className="max-w-3xl mx-auto">
+    <div className="w-full">
       <div className="flex items-center gap-4 mb-6">
         <Link to="/owner/pets" className="text-gray-600 hover:text-gray-800">
           <FaArrowLeft />

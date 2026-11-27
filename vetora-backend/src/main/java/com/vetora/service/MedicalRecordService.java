@@ -24,13 +24,16 @@ public class MedicalRecordService {
     private final MedicalRecordRepository medicalRecordRepository;
     private final PetRepository petRepository;
     private final UserRepository userRepository;
+    private final RecordHistoryService recordHistoryService;
 
     public MedicalRecordService(MedicalRecordRepository medicalRecordRepository,
                                 PetRepository petRepository,
-                                UserRepository userRepository) {
+                                UserRepository userRepository,
+                                RecordHistoryService recordHistoryService) {
         this.medicalRecordRepository = medicalRecordRepository;
         this.petRepository = petRepository;
         this.userRepository = userRepository;
+        this.recordHistoryService = recordHistoryService;
     }
 
     // ✅ FR-33: Create medical record
@@ -66,15 +69,29 @@ public class MedicalRecordService {
                 .orElseThrow(() -> new RuntimeException("Medical record not found"));
 
         // Check if this doctor created this record
+        if (!record.getIsActive()) {
+            throw new RuntimeException("Medical record not found");
+        }
+
         if (!record.getDoctor().getId().equals(doctor.getId())) {
             throw new RuntimeException("You can only update your own medical records!");
         }
+
+        // Remember what changed (before the new values are applied)
+        RecordHistoryService.Changes changes = new RecordHistoryService.Changes()
+                .add("Diagnosis", record.getDiagnosis(), request.getDiagnosis())
+                .add("Treatment", record.getTreatment(), request.getTreatment())
+                .add("Notes", record.getNotes(), request.getNotes());
 
         record.setDiagnosis(request.getDiagnosis());
         record.setTreatment(request.getTreatment());
         record.setNotes(request.getNotes());
 
         MedicalRecord updatedRecord = medicalRecordRepository.save(record);
+        if (!changes.isEmpty()) {
+            recordHistoryService.log(RecordHistoryService.MEDICAL_RECORD, record.getId(),
+                    record.getPet().getId(), doctor, "UPDATED", changes);
+        }
         logger.info("✅ Medical record updated: {} by doctor: {}", recordId, doctorEmail);
 
         return convertToResponseDTO(updatedRecord);
@@ -82,7 +99,7 @@ public class MedicalRecordService {
 
     // ✅ FR-37: Get medical records by pet (for Doctor)
     public List<MedicalRecordResponseDTO> getMedicalRecordsByPet(Long petId) {
-        List<MedicalRecord> records = medicalRecordRepository.findByPetIdOrderByRecordDateDesc(petId);
+        List<MedicalRecord> records = medicalRecordRepository.findVisibleByPetId(petId);
         return records.stream()
                 .map(this::convertToResponseDTO)
                 .collect(Collectors.toList());
@@ -92,6 +109,9 @@ public class MedicalRecordService {
     public MedicalRecordResponseDTO getMedicalRecordById(Long recordId) {
         MedicalRecord record = medicalRecordRepository.findById(recordId)
                 .orElseThrow(() -> new RuntimeException("Medical record not found"));
+        if (!record.getIsActive()) {
+            throw new RuntimeException("Medical record not found");
+        }
         return convertToResponseDTO(record);
     }
 
@@ -100,7 +120,7 @@ public class MedicalRecordService {
         User doctor = userRepository.findByEmail(doctorEmail)
                 .orElseThrow(() -> new RuntimeException("Doctor not found"));
 
-        List<MedicalRecord> records = medicalRecordRepository.findByDoctorIdOrderByRecordDateDesc(doctor.getId());
+        List<MedicalRecord> records = medicalRecordRepository.findVisibleByDoctorId(doctor.getId());
         return records.stream()
                 .map(this::convertToResponseDTO)
                 .collect(Collectors.toList());
@@ -119,7 +139,7 @@ public class MedicalRecordService {
             throw new RuntimeException("You don't have access to this pet's medical records!");
         }
 
-        List<MedicalRecord> records = medicalRecordRepository.findByPetIdOrderByRecordDateDesc(petId);
+        List<MedicalRecord> records = medicalRecordRepository.findVisibleByPetId(petId);
         return records.stream()
                 .map(this::convertToResponseDTO)
                 .collect(Collectors.toList());
@@ -127,7 +147,7 @@ public class MedicalRecordService {
 
     // ✅ Get medical records by pet (active only)
     public List<MedicalRecordResponseDTO> getActiveMedicalRecordsByPet(Long petId) {
-        List<MedicalRecord> records = medicalRecordRepository.findByPetIdAndPetIsActiveTrueOrderByRecordDateDesc(petId);
+        List<MedicalRecord> records = medicalRecordRepository.findVisibleByActivePetId(petId);
         return records.stream()
                 .map(this::convertToResponseDTO)
                 .collect(Collectors.toList());
@@ -148,8 +168,44 @@ public class MedicalRecordService {
             }
         }
 
-        medicalRecordRepository.delete(record);
-        logger.info("✅ Medical record deleted: {}", recordId);
+        // Soft delete: keep the row, just hide it
+        record.setIsActive(false);
+        medicalRecordRepository.save(record);
+        recordHistoryService.log(RecordHistoryService.MEDICAL_RECORD, record.getId(),
+                record.getPet().getId(), userRepository.findByEmail(email).orElse(null), "DELETED", null);
+        logger.info("✅ Medical record deactivated: {}", recordId);
+    }
+
+    // ✅ Deleted medical records of a pet written by this doctor (for the "Deleted" view)
+    public List<MedicalRecordResponseDTO> getDeletedMedicalRecordsByPet(Long petId, String doctorEmail) {
+        User doctor = userRepository.findByEmail(doctorEmail)
+                .orElseThrow(() -> new RuntimeException("Doctor not found"));
+
+        return medicalRecordRepository.findDeletedByPetId(petId).stream()
+                .filter(r -> r.getDoctor().getId().equals(doctor.getId()))
+                .map(this::convertToResponseDTO)
+                .collect(Collectors.toList());
+    }
+
+    // ✅ Restore a deleted medical record (only the doctor who wrote it, or an admin)
+    @Transactional
+    public MedicalRecordResponseDTO restoreMedicalRecord(Long recordId, String email, boolean isAdmin) {
+        MedicalRecord record = medicalRecordRepository.findById(recordId)
+                .orElseThrow(() -> new RuntimeException("Medical record not found"));
+
+        User user = userRepository.findByEmail(email)
+                .orElseThrow(() -> new RuntimeException("User not found"));
+
+        if (!isAdmin && !record.getDoctor().getId().equals(user.getId())) {
+            throw new RuntimeException("You can only restore your own medical records!");
+        }
+
+        record.setIsActive(true);
+        MedicalRecord restored = medicalRecordRepository.save(record);
+        recordHistoryService.log(RecordHistoryService.MEDICAL_RECORD, restored.getId(),
+                restored.getPet().getId(), user, "RESTORED", null);
+        logger.info("✅ Medical record restored: {}", recordId);
+        return convertToResponseDTO(restored);
     }
 
     // ✅ Convert Entity to Response DTO
@@ -166,7 +222,9 @@ public class MedicalRecordService {
                 record.getNotes(),
                 record.getRecordDate(),
                 record.getCreatedAt(),
-                record.getUpdatedAt()
+                record.getUpdatedAt(),
+                record.getAppointment() != null ? record.getAppointment().getId() : null
         );
     }
 }
+

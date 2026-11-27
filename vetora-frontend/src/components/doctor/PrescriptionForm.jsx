@@ -1,5 +1,5 @@
-import React, { useState } from 'react';
-import { useSearchParams, Link } from 'react-router-dom';
+import React, { useState, useEffect } from 'react';
+import { useSearchParams, Link, useNavigate } from 'react-router-dom';
 import api from '../../api/axios';
 import toast from 'react-hot-toast';
 import { FaPrescriptionBottle, FaSave, FaPaw, FaArrowLeft } from 'react-icons/fa';
@@ -8,6 +8,10 @@ const PrescriptionForm = () => {
   const [searchParams] = useSearchParams();
   const prefilledPetId = searchParams.get('petId') || '';
   const prefilledPetName = searchParams.get('petName') || '';
+  const editId = searchParams.get('edit');
+  const isEdit = !!editId;
+  const navigate = useNavigate();
+  const [originalDate, setOriginalDate] = useState(null);
   const [loading, setLoading] = useState(false);
   const [formData, setFormData] = useState({
     petId: prefilledPetId,
@@ -17,6 +21,30 @@ const PrescriptionForm = () => {
     duration: '',
     instructions: '',
   });
+
+  // Edit mode: load the existing prescription into the form
+  useEffect(() => {
+    if (!isEdit) return;
+    (async () => {
+      try {
+        const res = await api.get(`/api/v1/doctor/prescriptions/${editId}`);
+        const p = res.data;
+        setFormData({
+          petId: String(p.petId),
+          medicationName: p.medicationName || '',
+          dosage: p.dosage || '',
+          frequency: p.frequency || '',
+          duration: p.duration || '',
+          instructions: p.instructions || '',
+        });
+        setOriginalDate(p.prescribedDate || null);
+      } catch (error) {
+        toast.error(error.response?.data?.error || 'Could not load this prescription');
+        navigate(-1);
+      }
+    })();
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [editId]);
 
   const resetForm = () => {
     setFormData({
@@ -36,8 +64,15 @@ const PrescriptionForm = () => {
       const payload = {
         ...formData,
         petId: Number(formData.petId),
-        prescribedDate: new Date().toISOString(),
+        // keep the original date when editing
+        prescribedDate: isEdit && originalDate ? originalDate : new Date().toISOString(),
       };
+      if (isEdit) {
+        await api.put(`/api/v1/doctor/prescriptions/${editId}`, payload);
+        toast.success('✅ Prescription updated!');
+        navigate(-1);
+        return;
+      }
       await api.post('/api/v1/doctor/prescriptions', payload);
       toast.success('✅ Prescription added!');
       resetForm();
@@ -49,9 +84,9 @@ const PrescriptionForm = () => {
   };
 
   return (
-    <div className="max-w-3xl mx-auto animate-slideUp">
+    <div className="w-full animate-slideUp">
       <h1 className="page-title mb-6">
-        <FaPrescriptionBottle className="text-primary-600" /> Add Prescription
+        <FaPrescriptionBottle className="text-primary-600" /> {isEdit ? 'Edit Prescription' : 'Add Prescription'}
       </h1>
 
       <div className="card">
@@ -62,7 +97,7 @@ const PrescriptionForm = () => {
                 <FaPaw />
               </span>
               <div>
-                <p className="text-xs text-primary-600 font-medium">Prescribing for</p>
+                <p className="text-xs text-primary-600 font-medium">{isEdit ? 'Editing prescription for' : 'Prescribing for'}</p>
                 <p className="font-semibold text-ink-800">{prefilledPetName}</p>
               </div>
             </div>
@@ -150,3 +185,4 @@ const PrescriptionForm = () => {
 };
 
 export default PrescriptionForm;
+

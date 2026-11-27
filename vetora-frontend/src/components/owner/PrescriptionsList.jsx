@@ -2,8 +2,9 @@ import React, { useState, useEffect } from 'react';
 import { useParams, Link } from 'react-router-dom';
 import api from '../../api/axios';
 import { useAuth } from '../../context/AuthContext';
-import { FaPrescription, FaArrowLeft } from 'react-icons/fa';
+import { FaPrescription, FaArrowLeft, FaDownload } from 'react-icons/fa';
 import { formatDoctorName } from '../../utils/doctorName';
+import { downloadPrescriptionPdf } from '../../utils/prescriptionPdf';
 
 const PrescriptionsList = () => {
   const { petId } = useParams();
@@ -49,6 +50,14 @@ const PrescriptionsList = () => {
           <FaPrescription className="text-emerald-600" />
           Prescriptions {petName && `- ${petName}`}
         </h1>
+        {prescriptions.length > 0 && (
+          <button
+            onClick={() => downloadPrescriptionPdf(prescriptions, user?.name)}
+            className="ml-auto flex items-center gap-2 px-4 py-2 bg-emerald-600 text-white text-sm rounded-lg hover:bg-emerald-700 transition"
+          >
+            <FaDownload /> Download All (PDF)
+          </button>
+        )}
       </div>
 
       {prescriptions.length === 0 ? (
@@ -81,9 +90,17 @@ const PrescriptionsList = () => {
                     Doctor: {formatDoctorName(pres.doctorName)} • {pres.prescribedDate?.split('T')[0]}
                   </p>
                 </div>
-                <span className={`px-2 py-1 rounded-full text-xs ${pres.isActive ? 'bg-emerald-100 text-emerald-700' : 'bg-gray-100 text-gray-700'}`}>
-                  {pres.isActive ? 'Active' : 'Inactive'}
-                </span>
+                <div className="flex flex-col items-end gap-2">
+                  <span className={`px-2 py-1 rounded-full text-xs ${pres.isActive ? 'bg-emerald-100 text-emerald-700' : 'bg-gray-100 text-gray-700'}`}>
+                    {pres.isActive ? 'Active' : 'Inactive'}
+                  </span>
+                  <button
+                    onClick={() => downloadPrescriptionPdf([pres], user?.name)}
+                    className="flex items-center gap-1 px-3 py-1 text-xs border border-emerald-600 text-emerald-700 rounded-lg hover:bg-emerald-50 transition"
+                  >
+                    <FaDownload /> PDF
+                  </button>
+                </div>
               </div>
             </div>
           ))}

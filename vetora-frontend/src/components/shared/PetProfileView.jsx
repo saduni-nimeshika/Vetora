@@ -11,10 +11,11 @@ import {
   FaHourglassHalf, FaPlus, FaEdit, FaDownload, FaEye, FaTrash, FaPencilAlt, FaLock,
   FaXRay, FaImage, FaVial, FaFlask, FaFileAlt,
   FaVenusMars, FaBirthdayCake, FaUser, FaCloudUploadAlt,
-  FaExclamationTriangle, FaNotesMedical,
+  FaExclamationTriangle, FaNotesMedical, FaHistory, FaUndo, FaTrashRestore,
 } from 'react-icons/fa';
 import api from '../../api/axios';
 import { formatDoctorName } from '../../utils/doctorName';
+import { downloadPrescriptionPdf } from '../../utils/prescriptionPdf';
 
 // Filler is required for the gradient `fill: true` under the weight line.
 ChartJS.register(CategoryScale, LinearScale, PointElement, LineElement, Tooltip, Filler);
@@ -90,6 +91,12 @@ const ENDPOINTS = {
 
 /* ───────────────────────── small UI pieces ───────────────────────── */
 
+// Owner name for the prescription PDF: use the pet's owner if the API sends it, else the logged-in user.
+const getOwnerName = (pet) => {
+  if (pet?.ownerName) return pet.ownerName;
+  try { return JSON.parse(localStorage.getItem('user') || '{}').name || ''; } catch { return ''; }
+};
+
 const SectionHead = ({ title, hint, action }) => (
   <div className="flex flex-wrap items-center justify-between gap-3 mb-4">
     <div>
@@ -110,7 +117,7 @@ const Empty = ({ icon: Icon, text, sub }) => (
   </div>
 );
 
-const DataTable = ({ columns, rows }) => (
+const DataTable = ({ columns, rows, highlightId, rowPrefix }) => (
   <div className="overflow-x-auto rounded-xl border border-ink-100">
     <table className="w-full text-sm text-left">
       <thead className="bg-ink-50 text-ink-500">
@@ -122,7 +129,8 @@ const DataTable = ({ columns, rows }) => (
       </thead>
       <tbody className="divide-y divide-ink-100 bg-white">
         {rows.map((r) => (
-          <tr key={r.id} className="align-top hover:bg-ink-50/60">
+          <tr key={r.id} id={rowPrefix ? `${rowPrefix}-${r.id}` : undefined}
+            className={`align-top hover:bg-ink-50/60 ${highlightId != null && String(highlightId) === String(r.id) ? 'bg-primary-50 ring-2 ring-inset ring-primary-300' : ''}`}>
             {columns.map((c) => (
               <td key={c.label} className={`px-4 py-3 text-ink-700 ${c.className || ''}`}>{c.render(r)}</td>
             ))}
@@ -323,6 +331,66 @@ const WeightModal = ({ petId, petName, editing, onClose, onDone }) => {
   );
 };
 
+// Edit history of one medical record / prescription (who changed what, and when)
+const HistoryModal = ({ isDoctor, type, id, title, onClose }) => {
+  const [items, setItems] = useState(null);
+  const [error, setError] = useState('');
+
+  useEffect(() => {
+    let alive = true;
+    api.get(`/api/v1/${isDoctor ? 'doctor' : 'owner'}/record-history/${type}/${id}`)
+      .then((res) => { if (alive) setItems(res.data?.history || []); })
+      .catch((err) => { if (alive) setError(err.response?.data?.error || 'Could not load the edit history'); });
+    return () => { alive = false; };
+  }, [isDoctor, type, id]);
+
+  const when = (v) => {
+    const d = new Date(v);
+    return Number.isNaN(d.getTime()) ? '' : d.toLocaleString(undefined, { day: 'numeric', month: 'short', year: 'numeric', hour: 'numeric', minute: '2-digit' });
+  };
+
+  return (
+    <div className="modal-overlay">
+      <div className="modal-content !max-w-lg">
+        <h3 className="section-title"><FaHistory className="text-primary-600" /> Edit history</h3>
+        <p className="text-sm text-ink-500 mb-4">{title}</p>
+
+        {error ? (
+          <p className="text-sm text-red-600">{error}</p>
+        ) : items === null ? (
+          <p className="text-sm text-ink-400">Loading…</p>
+        ) : items.length === 0 ? (
+          <p className="text-sm text-ink-400">No detailed changes were recorded for this entry (it may have been edited before history tracking was added).</p>
+        ) : (
+          <div className="space-y-3 max-h-[55vh] overflow-y-auto pr-1">
+            {items.map((h) => (
+              <div key={h.id} className="border border-ink-100 rounded-xl p-3 bg-white">
+                <p className="text-xs text-ink-500 mb-2">
+                  <span className="font-semibold text-ink-700">{h.action === 'DELETED' ? 'Deleted' : h.action === 'RESTORED' ? 'Restored' : 'Edited'}</span>
+                  {h.editedBy ? <> by <span className="font-semibold text-ink-700">{formatDoctorName(h.editedBy)}</span></> : null}
+                  {' · '}{when(h.editedAt)}
+                </p>
+                {(h.changes || []).map((c, i) => (
+                  <div key={i} className="text-sm mb-1.5 last:mb-0">
+                    <span className="font-semibold text-ink-800">{c.field}: </span>
+                    <span className="text-red-600 line-through break-words">{c.from || '(empty)'}</span>
+                    <span className="mx-1.5 text-ink-400">→</span>
+                    <span className="text-emerald-700 break-words">{c.to || '(empty)'}</span>
+                  </div>
+                ))}
+              </div>
+            ))}
+          </div>
+        )}
+
+        <div className="pt-4">
+          <button type="button" onClick={onClose} className="btn-secondary w-full">Close</button>
+        </div>
+      </div>
+    </div>
+  );
+};
+
 /* ───────────────────────── main view ───────────────────────── */
 
 const TAB_KEYS = ['medical', 'reports', 'vaccinations', 'prescriptions', 'weight', 'appointments', 'reminders'];
@@ -348,7 +416,18 @@ const PetProfileView = ({ role }) => {
   const [reportFilter, setReportFilter] = useState('ALL');
   const [showUpload, setShowUpload] = useState(false);
   const [weightModal, setWeightModal] = useState({ open: false, editing: null });
+  const [historyFor, setHistoryFor] = useState(null); // { type: 'medical' | 'prescription', id, title }
+  // Doctor-only "Deleted" views (soft-deleted records that can be restored)
+  const [showDeleted, setShowDeleted] = useState({ medical: false, prescriptions: false });
+  const [deletedData, setDeletedData] = useState({ records: [], prescriptions: [] });
   const [busyId, setBusyId] = useState(null);
+  // Cross-link between a medical record and the visit (appointment) it was written for
+  const [focus, setFocus] = useState({ tab: null, id: null });
+  const jumpTo = (nextTab, prefix, id) => {
+    setFocus({ tab: nextTab, id });
+    setTab(nextTab);
+    setTimeout(() => document.getElementById(`${prefix}-${id}`)?.scrollIntoView({ behavior: 'smooth', block: 'center' }), 60);
+  };
 
   const load = useCallback(async () => {
     setLoading(true);
@@ -393,6 +472,88 @@ const PetProfileView = ({ role }) => {
   }, [petId, role]); // eslint-disable-line react-hooks/exhaustive-deps
 
   useEffect(() => { load(); }, [load]);
+
+  // Doctors can only edit / delete what they wrote themselves (the API enforces this too)
+  const myId = (() => { try { return JSON.parse(localStorage.getItem('user') || '{}').id; } catch { return null; } })();
+  const canManage = (item) => isDoctor && myId != null && String(item.doctorId) === String(myId);
+
+  // A record counts as edited when it was changed after it was first saved
+  const wasEdited = (item) => item.createdAt && item.updatedAt && (new Date(item.updatedAt) - new Date(item.createdAt)) > 2000;
+  const editedChip = (type, item, title) => (wasEdited(item) ? (
+    <button type="button" onClick={() => setHistoryFor({ type, id: item.id, title })}
+      title="See what was changed"
+      className="ml-2 inline-flex items-center gap-1 text-[11px] font-semibold text-primary-700 bg-primary-50 hover:bg-primary-100 rounded-full px-2 py-0.5 align-middle">
+      <FaHistory className="text-[9px]" /> Edited
+    </button>
+  ) : null);
+
+  const deleteRecord = async (r) => {
+    if (!window.confirm(`Delete the medical record "${r.diagnosis}"? It will be hidden from the owner and doctors.`)) return;
+    try {
+      await api.delete(`/api/v1/doctor/medical-records/${r.id}`);
+      toast.success('Medical record deleted');
+      const res = await api.get(A.records(petId));
+      setData((d) => ({ ...d, records: res.data?.records || [] }));
+      if (showDeleted.medical) loadDeleted('medical');
+    } catch (err) { toast.error(err.response?.data?.error || 'Could not delete record'); }
+  };
+
+  // ── "Deleted" views + restore (doctor only) ──
+  const loadDeleted = async (kind) => {
+    try {
+      if (kind === 'medical') {
+        const res = await api.get(`/api/v1/doctor/medical-records/pet/${petId}/deleted`);
+        setDeletedData((d) => ({ ...d, records: res.data?.records || [] }));
+      } else {
+        const res = await api.get(`/api/v1/doctor/prescriptions/pet/${petId}/deleted`);
+        setDeletedData((d) => ({ ...d, prescriptions: res.data?.prescriptions || [] }));
+      }
+    } catch (err) { toast.error(err.response?.data?.error || 'Could not load deleted items'); }
+  };
+  const toggleDeleted = async (kind) => {
+    const next = !showDeleted[kind];
+    if (next) await loadDeleted(kind);
+    setShowDeleted((s) => ({ ...s, [kind]: next }));
+  };
+  const restoreRecord = async (r) => {
+    try {
+      await api.put(`/api/v1/doctor/medical-records/${r.id}/restore`);
+      toast.success('Medical record restored');
+      const res = await api.get(A.records(petId));
+      setData((d) => ({ ...d, records: res.data?.records || [] }));
+      loadDeleted('medical');
+    } catch (err) { toast.error(err.response?.data?.error || 'Could not restore record'); }
+  };
+  const restorePrescription = async (p) => {
+    try {
+      await api.put(`/api/v1/doctor/prescriptions/${p.id}/restore`);
+      toast.success('Prescription restored');
+      const res = await api.get(A.prescriptions(petId));
+      setData((d) => ({ ...d, prescriptions: res.data?.prescriptions || [] }));
+      loadDeleted('prescription');
+    } catch (err) { toast.error(err.response?.data?.error || 'Could not restore prescription'); }
+  };
+  const deletedToggleBtn = (kind, count) => (
+    <button type="button" onClick={() => toggleDeleted(kind)} className="btn-secondary btn-sm">
+      <FaTrashRestore /> {showDeleted[kind] ? 'Hide deleted' : 'Deleted'}{showDeleted[kind] && count ? ` (${count})` : ''}
+    </button>
+  );
+  const deletePrescription = async (p) => {
+    if (!window.confirm(`Delete the prescription "${p.medicationName}"?`)) return;
+    try {
+      await api.delete(`/api/v1/doctor/prescriptions/${p.id}`);
+      toast.success('Prescription deleted');
+      const res = await api.get(A.prescriptions(petId));
+      setData((d) => ({ ...d, prescriptions: res.data?.prescriptions || [] }));
+      if (showDeleted.prescriptions) loadDeleted('prescription');
+    } catch (err) { toast.error(err.response?.data?.error || 'Could not delete prescription'); }
+  };
+  const rowActions = (editTo, onDelete) => (
+    <div className="flex items-center gap-1">
+      <Link to={editTo} title="Edit" className="p-1.5 rounded text-ink-400 hover:text-primary-600 hover:bg-primary-50"><FaEdit className="text-xs" /></Link>
+      <button type="button" onClick={onDelete} title="Delete" className="p-1.5 rounded text-ink-400 hover:text-red-600 hover:bg-red-50"><FaTrash className="text-xs" /></button>
+    </div>
+  );
 
   const reloadReports = async () => {
     try {
@@ -599,7 +760,7 @@ const PetProfileView = ({ role }) => {
               key={t.key}
               role="tab"
               aria-selected={tab === t.key}
-              onClick={() => setTab(t.key)}
+              onClick={() => { setFocus({ tab: null, id: null }); setTab(t.key); }}
               className={`shrink-0 flex items-center gap-2 px-4 py-3 text-sm font-semibold border-b-2 transition-colors outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-primary-400 ${
                 tab === t.key ? 'border-primary-600 text-primary-700' : 'border-transparent text-ink-500 hover:text-ink-800'
               }`}
@@ -629,15 +790,58 @@ const PetProfileView = ({ role }) => {
         {tab === 'medical' && (
           <>
             <SectionHead title="Medical history" hint="Diagnoses and treatments, newest first"
-              action={isDoctor && addLink(`/doctor/medical-record?${q}`, 'Add record')} />
+              action={isDoctor && (
+                <div className="flex items-center gap-2">
+                  {deletedToggleBtn('medical', deletedData.records.length)}
+                  {addLink(`/doctor/medical-record?${q}`, 'Add record')}
+                </div>
+              )} />
             {data.records.length === 0 ? <Empty icon={FaNotesMedical} text="No medical records yet" /> : (
-              <DataTable rows={data.records} columns={[
+              <DataTable rows={data.records} rowPrefix="record" highlightId={focus.tab === 'medical' ? focus.id : null} columns={[
                 { label: 'Date', className: 'whitespace-nowrap', render: (r) => fmtDate(r.recordDate) },
-                { label: 'Diagnosis', className: 'font-semibold text-ink-900 min-w-[160px]', render: (r) => r.diagnosis },
+                { label: 'Diagnosis', className: 'font-semibold text-ink-900 min-w-[160px]', render: (r) => <>{r.diagnosis}{editedChip('medical', r, r.diagnosis)}</> },
                 { label: 'Treatment', className: 'min-w-[160px]', render: (r) => r.treatment || <span className="text-ink-300">—</span> },
                 { label: 'Notes', className: 'min-w-[240px] text-ink-500', render: (r) => r.notes || <span className="text-ink-300">—</span> },
                 { label: 'Doctor', className: 'whitespace-nowrap', render: (r) => formatDoctorName(r.doctorName) },
+                { label: 'Visit', className: 'whitespace-nowrap', render: (r) => {
+                  if (!r.appointmentId) return <span className="text-ink-300">—</span>;
+                  const appt = data.appointments.find((a) => String(a.id) === String(r.appointmentId));
+                  return (
+                    <button type="button" onClick={() => jumpTo('appointments', 'appt', r.appointmentId)}
+                      className="inline-flex items-center gap-1.5 text-primary-700 font-semibold hover:underline"
+                      title="See the visit this record belongs to">
+                      <FaCalendar className="text-xs" /> {appt ? fmtDate(appt.appointmentDate) : 'View visit'}
+                    </button>
+                  );
+                } },
+                ...(isDoctor ? [{
+                  label: 'Actions',
+                  render: (r) => (canManage(r)
+                    ? rowActions(`/doctor/medical-record?${q}&edit=${r.id}`, () => deleteRecord(r))
+                    : <span className="text-ink-300" title="Written by another doctor">—</span>),
+                }] : []),
               ]} />
+            )}
+
+            {isDoctor && showDeleted.medical && (
+              <div className="mt-6">
+                <h4 className="text-sm font-bold text-ink-700 mb-2">Deleted medical records</h4>
+                {deletedData.records.length === 0 ? (
+                  <p className="text-sm text-ink-400">No deleted records.</p>
+                ) : (
+                  <DataTable rows={deletedData.records} columns={[
+                    { label: 'Date', className: 'whitespace-nowrap', render: (r) => fmtDate(r.recordDate) },
+                    { label: 'Diagnosis', className: 'font-semibold text-ink-900 min-w-[160px]', render: (r) => r.diagnosis },
+                    { label: 'Treatment', className: 'min-w-[160px]', render: (r) => r.treatment || <span className="text-ink-300">—</span> },
+                    { label: 'Notes', className: 'min-w-[200px] text-ink-500', render: (r) => r.notes || <span className="text-ink-300">—</span> },
+                    { label: 'Restore', render: (r) => (
+                      <button type="button" onClick={() => restoreRecord(r)} className="btn-secondary btn-sm whitespace-nowrap">
+                        <FaUndo /> Restore
+                      </button>
+                    ) },
+                  ]} />
+                )}
+              </div>
             )}
           </>
         )}
@@ -686,7 +890,7 @@ const PetProfileView = ({ role }) => {
                       <div className="flex gap-2 mt-3">
                         <button onClick={() => viewReport(r)} disabled={busyId === r.id} className="btn-secondary btn-sm flex-1 disabled:opacity-60"><FaEye /> View</button>
                         <button onClick={() => downloadReport(r)} disabled={busyId === r.id} className="btn-primary btn-sm flex-1 disabled:opacity-60"><FaDownload /> Download</button>
-                        {isDoctor && (
+                        {canManage(r) && (
                           <button onClick={() => deleteReport(r)} title="Delete report"
                             className="px-3 rounded-lg text-ink-400 hover:text-red-600 hover:bg-red-50 transition-colors"><FaTrash /></button>
                         )}
@@ -718,17 +922,65 @@ const PetProfileView = ({ role }) => {
         {/* PRESCRIPTIONS */}
         {tab === 'prescriptions' && (
           <>
-            <SectionHead title="Prescriptions" action={isDoctor && addLink(`/doctor/prescriptions/new?${q}`, 'Add prescription')} />
+            <SectionHead
+              title="Prescriptions"
+              action={isDoctor
+                ? (
+                  <div className="flex items-center gap-2">
+                    {deletedToggleBtn('prescriptions', deletedData.prescriptions.length)}
+                    {addLink(`/doctor/prescriptions/new?${q}`, 'Add prescription')}
+                  </div>
+                )
+                : data.prescriptions.length > 0 && (
+                  <button onClick={() => downloadPrescriptionPdf(data.prescriptions, getOwnerName(pet))} className="btn-primary btn-sm">
+                    <FaDownload /> Download all (PDF)
+                  </button>
+                )}
+            />
             {data.prescriptions.length === 0 ? <Empty icon={FaPrescription} text="No prescriptions yet" /> : (
               <DataTable rows={data.prescriptions} columns={[
-                { label: 'Medication', className: 'font-semibold text-ink-900 min-w-[150px]', render: (p) => p.medicationName },
+                { label: 'Medication', className: 'font-semibold text-ink-900 min-w-[150px]', render: (p) => <>{p.medicationName}{editedChip('prescription', p, p.medicationName)}</> },
                 { label: 'Dosage', className: 'whitespace-nowrap', render: (p) => p.dosage || '—' },
                 { label: 'Frequency', className: 'whitespace-nowrap', render: (p) => p.frequency || '—' },
                 { label: 'Duration', className: 'whitespace-nowrap', render: (p) => p.duration || '—' },
                 { label: 'Instructions', className: 'min-w-[200px] text-ink-500', render: (p) => p.instructions || '—' },
                 { label: 'Doctor', className: 'whitespace-nowrap', render: (p) => (p.doctorName ? formatDoctorName(p.doctorName) : '—') },
                 { label: 'Status', render: (p) => <span className={p.isActive ? 'badge-success' : 'badge-neutral'}>{p.isActive ? 'Active' : 'Inactive'}</span> },
+                ...(isDoctor ? [{
+                  label: 'Actions',
+                  render: (p) => (canManage(p)
+                    ? rowActions(`/doctor/prescriptions/new?${q}&edit=${p.id}`, () => deletePrescription(p))
+                    : <span className="text-ink-300" title="Written by another doctor">—</span>),
+                }] : [{
+                  label: 'PDF',
+                  render: (p) => (
+                    <button onClick={() => downloadPrescriptionPdf([p], getOwnerName(pet))} className="btn-primary btn-sm whitespace-nowrap">
+                      <FaDownload /> Download
+                    </button>
+                  ),
+                }]),
               ]} />
+            )}
+
+            {isDoctor && showDeleted.prescriptions && (
+              <div className="mt-6">
+                <h4 className="text-sm font-bold text-ink-700 mb-2">Deleted prescriptions</h4>
+                {deletedData.prescriptions.length === 0 ? (
+                  <p className="text-sm text-ink-400">No deleted prescriptions.</p>
+                ) : (
+                  <DataTable rows={deletedData.prescriptions} columns={[
+                    { label: 'Medication', className: 'font-semibold text-ink-900 min-w-[150px]', render: (p) => p.medicationName },
+                    { label: 'Dosage', className: 'whitespace-nowrap', render: (p) => p.dosage || '—' },
+                    { label: 'Frequency', className: 'whitespace-nowrap', render: (p) => p.frequency || '—' },
+                    { label: 'Duration', className: 'whitespace-nowrap', render: (p) => p.duration || '—' },
+                    { label: 'Restore', render: (p) => (
+                      <button type="button" onClick={() => restorePrescription(p)} className="btn-secondary btn-sm whitespace-nowrap">
+                        <FaUndo /> Restore
+                      </button>
+                    ) },
+                  ]} />
+                )}
+              </div>
             )}
           </>
         )}
@@ -804,12 +1056,22 @@ const PetProfileView = ({ role }) => {
               <Link to={`/owner/appointments/book?petId=${pet.id}`} className="btn-primary btn-sm"><FaPlus /> Book</Link>
             )} />
             {data.appointments.length === 0 ? <Empty icon={FaCalendar} text={`No appointments for ${pet.name}`} /> : (
-              <DataTable rows={data.appointments} columns={[
+              <DataTable rows={data.appointments} rowPrefix="appt" highlightId={focus.tab === 'appointments' ? focus.id : null} columns={[
                 { label: 'Date', className: 'whitespace-nowrap', render: (a) => fmtDate(a.appointmentDate) },
                 { label: 'Time', className: 'whitespace-nowrap', render: (a) => formatVisitTime(a.appointmentTime) },
                 { label: 'Doctor', className: 'font-semibold text-ink-900 whitespace-nowrap', render: (a) => formatDoctorName(a.doctorName) },
                 { label: 'Status', render: (a) => <span className={statusBadge(a.status)}>{a.status}</span> },
                 { label: 'Notes', className: 'min-w-[200px] text-ink-500', render: (a) => a.notes || '—' },
+                { label: 'Record', className: 'whitespace-nowrap', render: (a) => {
+                  const rec = data.records.find((r) => String(r.appointmentId) === String(a.id));
+                  return rec ? (
+                    <button type="button" onClick={() => jumpTo('medical', 'record', rec.id)}
+                      className="inline-flex items-center gap-1.5 text-primary-700 font-semibold hover:underline"
+                      title="See the medical record from this visit">
+                      <FaNotesMedical className="text-xs" /> View record
+                    </button>
+                  ) : <span className="text-ink-300">—</span>;
+                } },
               ]} />
             )}
           </>
@@ -835,6 +1097,10 @@ const PetProfileView = ({ role }) => {
         <UploadModal petId={pet.id} petName={pet.name} onClose={() => setShowUpload(false)}
           onDone={() => { setShowUpload(false); reloadReports(); }} />
       )}
+      {historyFor && (
+        <HistoryModal isDoctor={isDoctor} type={historyFor.type} id={historyFor.id} title={historyFor.title}
+          onClose={() => setHistoryFor(null)} />
+      )}
       {weightModal.open && (
         <WeightModal petId={pet.id} petName={pet.name} editing={weightModal.editing}
           onClose={() => setWeightModal({ open: false, editing: null })}
@@ -845,5 +1111,8 @@ const PetProfileView = ({ role }) => {
 };
 
 export default PetProfileView;
+
+
+
 
 

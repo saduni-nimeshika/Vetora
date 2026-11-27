@@ -179,6 +179,23 @@ public class ReminderService {
                 .collect(Collectors.toList());
     }
 
+    // A doctor only sees the reminders THEY created for this pet (not other doctors')
+    public List<ReminderResponseDTO> getRemindersByPetForDoctor(Long petId, String doctorEmail) {
+        User doctor = userRepository.findByEmail(doctorEmail)
+                .orElseThrow(() -> new RuntimeException("Doctor not found"));
+        return getRemindersByPet(petId).stream()
+                .filter(r -> doctor.getId().equals(r.getDoctorId()))
+                .collect(Collectors.toList());
+    }
+
+    public List<ReminderResponseDTO> getUpcomingRemindersForDoctor(Long petId, String doctorEmail) {
+        User doctor = userRepository.findByEmail(doctorEmail)
+                .orElseThrow(() -> new RuntimeException("Doctor not found"));
+        return getUpcomingReminders(petId).stream()
+                .filter(r -> doctor.getId().equals(r.getDoctorId()))
+                .collect(Collectors.toList());
+    }
+
     public List<ReminderResponseDTO> getRemindersByPetForOwner(Long petId, String ownerEmail) {
         User owner = userRepository.findByEmail(ownerEmail)
                 .orElseThrow(() -> new RuntimeException("User not found"));
@@ -354,6 +371,7 @@ public class ReminderService {
                 reminder.getPet().getId(),
                 reminder.getPet().getName(),
                 reminder.getPet().getSpecies(),
+                reminder.getPet().getProfileImage(),
                 reminder.getDoctor().getId(),
                 reminder.getDoctor().getName(),
                 reminder.getType(),
@@ -368,6 +386,7 @@ public class ReminderService {
         );
     }
 }
+
 
 
 

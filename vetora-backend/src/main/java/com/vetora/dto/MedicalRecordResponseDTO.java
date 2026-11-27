@@ -16,6 +16,7 @@ public class MedicalRecordResponseDTO {
     private LocalDateTime recordDate;
     private LocalDateTime createdAt;
     private LocalDateTime updatedAt;
+    private Long appointmentId;
 
     // Default Constructor
     public MedicalRecordResponseDTO() {}
@@ -24,7 +25,8 @@ public class MedicalRecordResponseDTO {
     public MedicalRecordResponseDTO(Long id, Long petId, String petName, String petSpecies,
                                     Long doctorId, String doctorName, String diagnosis,
                                     String treatment, String notes, LocalDateTime recordDate,
-                                    LocalDateTime createdAt, LocalDateTime updatedAt) {
+                                    LocalDateTime createdAt, LocalDateTime updatedAt,
+                                    Long appointmentId) {
         this.id = id;
         this.petId = petId;
         this.petName = petName;
@@ -37,9 +39,13 @@ public class MedicalRecordResponseDTO {
         this.recordDate = recordDate;
         this.createdAt = createdAt;
         this.updatedAt = updatedAt;
+        this.appointmentId = appointmentId;
     }
 
     // Getters and Setters
+    public Long getAppointmentId() { return appointmentId; }
+    public void setAppointmentId(Long appointmentId) { this.appointmentId = appointmentId; }
+
     public Long getId() { return id; }
     public void setId(Long id) { this.id = id; }
 

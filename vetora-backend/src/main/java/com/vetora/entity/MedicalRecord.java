@@ -36,6 +36,11 @@ public class MedicalRecord {
     @JoinColumn(name = "appointment_id")
     private Appointment appointment;
 
+    // Soft delete flag: a "deleted" record stays in the database but is hidden everywhere.
+    // DEFAULT 1 makes existing rows active when the column is added by ddl-auto=update.
+    @Column(name = "is_active", columnDefinition = "TINYINT(1) DEFAULT 1")
+    private Boolean isActive = true;
+
     @Column(name = "created_at", updatable = false)
     private LocalDateTime createdAt;
 
@@ -48,6 +53,9 @@ public class MedicalRecord {
         this.updatedAt = LocalDateTime.now();
         if (this.recordDate == null) {
             this.recordDate = LocalDateTime.now();
+        }
+        if (this.isActive == null) {
+            this.isActive = true;
         }
     }
 
@@ -83,6 +91,9 @@ public class MedicalRecord {
 
     public LocalDateTime getUpdatedAt() { return updatedAt; }
     public void setUpdatedAt(LocalDateTime updatedAt) { this.updatedAt = updatedAt; }
+
+    public Boolean getIsActive() { return isActive == null || isActive; }
+    public void setIsActive(Boolean isActive) { this.isActive = isActive; }
 
     public Appointment getAppointment() { return appointment; }
     public void setAppointment(Appointment appointment) { this.appointment = appointment; }

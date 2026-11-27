@@ -17,6 +17,9 @@ public interface PrescriptionRepository extends JpaRepository<Prescription, Long
     // Find all prescriptions for a pet (including inactive)
     List<Prescription> findByPetIdOrderByPrescribedDateDesc(Long petId);
 
+    // Soft-deleted prescriptions of a pet (for the doctor's "Deleted" view)
+    List<Prescription> findByPetIdAndIsActiveFalseOrderByPrescribedDateDesc(Long petId);
+
     // Find active prescriptions
     List<Prescription> findByIsActiveTrue();
 }

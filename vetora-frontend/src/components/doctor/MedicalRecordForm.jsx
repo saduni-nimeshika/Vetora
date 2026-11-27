@@ -1,5 +1,5 @@
 import React, { useState, useEffect, useMemo } from 'react';
-import { useSearchParams, Link } from 'react-router-dom';
+import { useSearchParams, Link, useNavigate } from 'react-router-dom';
 import { motion } from 'framer-motion';
 import api from '../../api/axios';
 import { useAuth } from '../../context/AuthContext';
@@ -21,6 +21,9 @@ const MedicalRecordForm = () => {
   const [searchParams] = useSearchParams();
   const prefilledPetId = searchParams.get('petId') || '';
   const prefilledPetName = searchParams.get('petName') || '';
+  const editId = searchParams.get('edit');
+  const isEdit = !!editId;
+  const navigate = useNavigate();
 
   const [loading, setLoading] = useState(false);
   const [formData, setFormData] = useState({
@@ -42,6 +45,28 @@ const MedicalRecordForm = () => {
   const [appointments, setAppointments] = useState([]);
   const [patientsLoading, setPatientsLoading] = useState(!prefilledPetId);
   const [search, setSearch] = useState('');
+
+  // Edit mode: load the existing record into the form
+  useEffect(() => {
+    if (!isEdit) return;
+    (async () => {
+      try {
+        const res = await api.get(`/api/v1/doctor/medical-records/${editId}`);
+        const r = res.data;
+        setFormData({
+          petId: String(r.petId),
+          diagnosis: r.diagnosis || '',
+          treatment: r.treatment || '',
+          notes: r.notes || '',
+          recordDate: r.recordDate ? String(r.recordDate).split('T')[0] : new Date().toISOString().split('T')[0],
+        });
+      } catch (error) {
+        toast.error(error.response?.data?.error || 'Could not load this record');
+        navigate(-1);
+      }
+    })();
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [editId]);
 
   useEffect(() => {
     if (formData.petId) {
@@ -104,7 +129,20 @@ const MedicalRecordForm = () => {
     }
     setLoading(true);
     try {
-      await api.post('/api/v1/doctor/medical-records', formData);
+      // The backend expects a full date-time ("2026-11-03T00:00:00"), not just "2026-11-03"
+      const payload = {
+        ...formData,
+        recordDate: formData.recordDate && formData.recordDate.length === 10
+          ? `${formData.recordDate}T00:00:00`
+          : formData.recordDate,
+      };
+      if (isEdit) {
+        await api.put(`/api/v1/doctor/medical-records/${editId}`, payload);
+        toast.success('Medical record updated');
+        navigate(-1);
+        return;
+      }
+      await api.post('/api/v1/doctor/medical-records', payload);
       toast.success('Medical record added successfully');
       setFormData({ ...formData, diagnosis: '', treatment: '', notes: '' });
     } catch (error) {
@@ -120,10 +158,16 @@ const MedicalRecordForm = () => {
   );
 
   return (
-    <motion.div variants={containerVariants} initial="hidden" animate="visible" className="max-w-3xl mx-auto">
+    <motion.div variants={containerVariants} initial="hidden" animate="visible" className="w-full">
+      {isEdit && (
+        <button type="button" onClick={() => navigate(-1)}
+          className="mb-3 inline-flex items-center gap-2 text-sm font-medium text-ink-500 hover:text-ink-800">
+          <FaArrowLeft /> Back
+        </button>
+      )}
       <motion.div variants={itemVariants} className="page-header">
         <h1 className="page-title">
-          <FaFileMedical className="text-primary-600" /> Add Medical Record
+          <FaFileMedical className="text-primary-600" /> {isEdit ? 'Edit Medical Record' : 'Add Medical Record'}
         </h1>
       </motion.div>
 
@@ -210,14 +254,14 @@ const MedicalRecordForm = () => {
                   </span>
                 )}
                 <div className="flex-1">
-                  <p className="text-xs text-primary-600 font-medium">Adding record for</p>
+                  <p className="text-xs text-primary-600 font-medium">{isEdit ? 'Editing record for' : 'Adding record for'}</p>
                   <p className="font-bold text-ink-900">{displayName}</p>
                   <p className="text-xs text-ink-500">
                     {[pet?.species, pet?.breed].filter(Boolean).join(' • ')}
                     {pet?.ownerName ? ` • Owner: ${pet.ownerName}` : ''}
                   </p>
                 </div>
-                {!prefilledPetId && (
+                {!prefilledPetId && !isEdit && (
                   <button
                     type="button"
                     onClick={() => { setFormData({ ...formData, petId: '' }); setPet(null); }}
@@ -239,6 +283,7 @@ const MedicalRecordForm = () => {
               className="input-field"
               value={formData.recordDate}
               onChange={(e) => setFormData({ ...formData, recordDate: e.target.value })}
+              disabled={isEdit}
               required
             />
           </div>
@@ -282,8 +327,13 @@ const MedicalRecordForm = () => {
             disabled={loading || !formData.petId}
             className="btn-primary w-full mt-6"
           >
-            <FaSave /> {loading ? 'Saving...' : 'Save Record'}
+            <FaSave /> {loading ? 'Saving...' : isEdit ? 'Update Record' : 'Save Record'}
           </button>
+          {isEdit && (
+            <button type="button" onClick={() => navigate(-1)} className="btn-secondary w-full mt-3">
+              Cancel
+            </button>
+          )}
         </form>
       </motion.div>
     </motion.div>
@@ -291,6 +341,10 @@ const MedicalRecordForm = () => {
 };
 
 export default MedicalRecordForm;
+
+
+
+
 
 
 

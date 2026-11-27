@@ -186,7 +186,7 @@ const DoctorAvailability = () => {
   };
 
   return (
-    <motion.div variants={containerVariants} initial="hidden" animate="visible" className="max-w-4xl mx-auto space-y-6">
+    <motion.div variants={containerVariants} initial="hidden" animate="visible" className="w-full space-y-6">
       <motion.div variants={itemVariants}>
         <h1 className="page-title mb-1">
           <FaClock className="text-primary-600" />
@@ -448,4 +448,6 @@ const DoctorAvailability = () => {
 };
 
 export default DoctorAvailability;
+
+
 

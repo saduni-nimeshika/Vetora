@@ -2,12 +2,14 @@ package com.vetora.service;
 
 import com.vetora.dto.PrescriptionRequestDTO;
 import com.vetora.dto.PrescriptionResponseDTO;
+import com.vetora.entity.Notification;
 import com.vetora.entity.Pet;
 import com.vetora.entity.Prescription;
 import com.vetora.entity.User;
 import com.vetora.repository.PetRepository;
 import com.vetora.repository.PrescriptionRepository;
 import com.vetora.repository.UserRepository;
+import com.vetora.util.TextUtils;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.stereotype.Service;
@@ -24,13 +26,19 @@ public class PrescriptionService {
     private final PrescriptionRepository prescriptionRepository;
     private final PetRepository petRepository;
     private final UserRepository userRepository;
+    private final RecordHistoryService recordHistoryService;
+    private final NotificationService notificationService;
 
     public PrescriptionService(PrescriptionRepository prescriptionRepository,
                                PetRepository petRepository,
-                               UserRepository userRepository) {
+                               UserRepository userRepository,
+                               RecordHistoryService recordHistoryService,
+                               NotificationService notificationService) {
+        this.notificationService = notificationService;
         this.prescriptionRepository = prescriptionRepository;
         this.petRepository = petRepository;
         this.userRepository = userRepository;
+        this.recordHistoryService = recordHistoryService;
     }
 
     // ✅ FR-39: Create Prescription
@@ -55,6 +63,8 @@ public class PrescriptionService {
 
         Prescription savedPrescription = prescriptionRepository.save(prescription);
         logger.info("✅ Prescription created for pet: {} by doctor: {}", pet.getName(), doctorEmail);
+        notifyOwner(savedPrescription, Notification.NotificationType.PRESCRIPTION_ADDED,
+                "New prescription", "added a prescription");
 
         return convertToResponseDTO(savedPrescription);
     }
@@ -72,6 +82,14 @@ public class PrescriptionService {
             throw new RuntimeException("You can only update your own prescriptions!");
         }
 
+        // Remember what changed (before the new values are applied)
+        RecordHistoryService.Changes changes = new RecordHistoryService.Changes()
+                .add("Medication", prescription.getMedicationName(), request.getMedicationName())
+                .add("Dosage", prescription.getDosage(), request.getDosage())
+                .add("Frequency", prescription.getFrequency(), request.getFrequency())
+                .add("Duration", prescription.getDuration(), request.getDuration())
+                .add("Instructions", prescription.getInstructions(), request.getInstructions());
+
         prescription.setMedicationName(request.getMedicationName());
         prescription.setDosage(request.getDosage());
         prescription.setFrequency(request.getFrequency());
@@ -80,6 +98,12 @@ public class PrescriptionService {
         prescription.setPrescribedDate(request.getPrescribedDate() != null ? request.getPrescribedDate() : LocalDateTime.now());
 
         Prescription updatedPrescription = prescriptionRepository.save(prescription);
+        if (!changes.isEmpty()) {
+            recordHistoryService.log(RecordHistoryService.PRESCRIPTION, prescription.getId(),
+                    prescription.getPet().getId(), doctor, "UPDATED", changes);
+            notifyOwner(updatedPrescription, Notification.NotificationType.PRESCRIPTION_UPDATED,
+                    "Prescription updated", "updated a prescription");
+        }
         logger.info("✅ Prescription updated: {}", prescriptionId);
 
         return convertToResponseDTO(updatedPrescription);
@@ -146,7 +170,57 @@ public class PrescriptionService {
 
         prescription.setIsActive(false);
         prescriptionRepository.save(prescription);
+        recordHistoryService.log(RecordHistoryService.PRESCRIPTION, prescription.getId(),
+                prescription.getPet().getId(), userRepository.findByEmail(email).orElse(null), "DELETED", null);
         logger.info("✅ Prescription deactivated: {}", prescriptionId);
+    }
+
+    // ✅ Deleted prescriptions of a pet written by this doctor (for the "Deleted" view)
+    public List<PrescriptionResponseDTO> getDeletedPrescriptionsByPet(Long petId, String doctorEmail) {
+        User doctor = userRepository.findByEmail(doctorEmail)
+                .orElseThrow(() -> new RuntimeException("Doctor not found"));
+
+        return prescriptionRepository.findByPetIdAndIsActiveFalseOrderByPrescribedDateDesc(petId).stream()
+                .filter(p -> p.getDoctor().getId().equals(doctor.getId()))
+                .map(this::convertToResponseDTO)
+                .collect(Collectors.toList());
+    }
+
+    // ✅ Restore a deleted prescription (only the doctor who wrote it, or an admin)
+    @Transactional
+    public PrescriptionResponseDTO restorePrescription(Long prescriptionId, String email, boolean isAdmin) {
+        Prescription prescription = prescriptionRepository.findById(prescriptionId)
+                .orElseThrow(() -> new RuntimeException("Prescription not found"));
+
+        User user = userRepository.findByEmail(email)
+                .orElseThrow(() -> new RuntimeException("User not found"));
+
+        if (!isAdmin && !prescription.getDoctor().getId().equals(user.getId())) {
+            throw new RuntimeException("You can only restore your own prescriptions!");
+        }
+
+        prescription.setIsActive(true);
+        Prescription restored = prescriptionRepository.save(prescription);
+        recordHistoryService.log(RecordHistoryService.PRESCRIPTION, restored.getId(),
+                restored.getPet().getId(), user, "RESTORED", null);
+        logger.info("✅ Prescription restored: {}", prescriptionId);
+        return convertToResponseDTO(restored);
+    }
+
+    // 🔔 Tell the pet owner (in-app bell) that a prescription was added / changed.
+    // Never lets a notification problem break the prescription itself.
+    private void notifyOwner(Prescription prescription, Notification.NotificationType type,
+                             String title, String verb) {
+        try {
+            Pet pet = prescription.getPet();
+            if (pet.getOwner() == null) return;
+            String message = TextUtils.doctorLabel(prescription.getDoctor().getName()) + " " + verb
+                    + " (" + prescription.getMedicationName() + ") for " + pet.getName() + ".";
+            notificationService.notifyUser(pet.getOwner().getId(), type, title, message,
+                    "/owner/pets/" + pet.getId() + "?tab=prescriptions", null);
+        } catch (Exception e) {
+            logger.error("❌ Failed to notify owner about prescription: {}", e.getMessage());
+        }
     }
 
     // ✅ Convert Entity to Response DTO

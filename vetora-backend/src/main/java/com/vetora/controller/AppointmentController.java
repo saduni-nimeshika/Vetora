@@ -228,6 +228,13 @@ public class AppointmentController {
     @PutMapping("/doctor/appointments/{appointmentId}/status")
     public ResponseEntity<?> updateAppointmentStatus(@PathVariable Long appointmentId,
                                                      @RequestParam String status) {
+        // Completing a visit must go through PUT /doctor/appointments/{id}/complete (Complete Visit form).
+        // This legacy endpoint can no longer be used to bypass it.
+        if ("COMPLETED".equalsIgnoreCase(status == null ? "" : status.trim())) {
+            Map<String, String> errorResponse = new HashMap<>();
+            errorResponse.put("error", "Use the Complete Visit form to complete an appointment.");
+            return ResponseEntity.status(HttpStatus.BAD_REQUEST).body(errorResponse);
+        }
         try {
             String doctorEmail = getCurrentUserEmail();
             AppointmentResponseDTO appointment = appointmentService.updateAppointmentStatus(appointmentId, doctorEmail, status);

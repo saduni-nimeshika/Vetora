@@ -43,7 +43,7 @@ const VaccinationForm = () => {
   };
 
   return (
-    <div className="max-w-3xl mx-auto animate-slideUp">
+    <div className="w-full animate-slideUp">
       <h1 className="page-title mb-6">
         <FaSyringe className="text-primary-600" /> Add Vaccination Record
       </h1>
@@ -131,3 +131,4 @@ const VaccinationForm = () => {
 };
 
 export default VaccinationForm;
+

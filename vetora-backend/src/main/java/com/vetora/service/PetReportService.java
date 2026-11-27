@@ -74,7 +74,7 @@ public class PetReportService {
         PetReport saved = reportRepository.save(report);
         return new PetReportResponseDTO(saved.getId(), pet.getId(), saved.getCategory(), saved.getTitle(),
                 saved.getNotes(), saved.getReportDate(), saved.getFileName(), saved.getContentType(),
-                saved.getFileSize(), doctor.getName(), saved.getCreatedAt());
+                saved.getFileSize(), doctor.getId(), doctor.getName(), saved.getCreatedAt());
     }
 
     public List<PetReportResponseDTO> listForDoctor(Long petId) {

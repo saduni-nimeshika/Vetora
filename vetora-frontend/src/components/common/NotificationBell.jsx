@@ -3,7 +3,7 @@ import { useNavigate } from 'react-router-dom';
 import api from '../../api/axios';
 import toast from 'react-hot-toast';
 import {
-  FaBell, FaHourglassHalf, FaCalendarPlus, FaCheckCircle, FaTimesCircle, FaBan, FaClipboardCheck,
+  FaBell, FaHourglassHalf, FaCalendarPlus, FaCheckCircle, FaTimesCircle, FaBan, FaClipboardCheck, FaPrescriptionBottle,
 } from 'react-icons/fa';
 import { timeAgo } from '../owner/reviewUtils';
 
@@ -18,6 +18,8 @@ const typeStyle = {
   APPOINTMENT_CANCELLED: { icon: <FaBan />, cls: 'bg-ink-100 text-ink-500' },
   APPOINTMENT_COMPLETED: { icon: <FaClipboardCheck />, cls: 'bg-primary-100 text-primary-700' },
   REMINDER: { icon: <FaHourglassHalf />, cls: 'bg-amber-100 text-amber-600' },
+  PRESCRIPTION_ADDED: { icon: <FaPrescriptionBottle />, cls: 'bg-emerald-100 text-emerald-600' },
+  PRESCRIPTION_UPDATED: { icon: <FaPrescriptionBottle />, cls: 'bg-amber-100 text-amber-600' },
 };
 const fallbackStyle = { icon: <FaBell />, cls: 'bg-ink-100 text-ink-500' };
 

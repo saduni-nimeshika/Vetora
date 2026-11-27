@@ -79,6 +79,7 @@ public class SecurityConfig {
                         .requestMatchers("/api/v1/owner/prescriptions/**").hasRole("PET_OWNER")
                         .requestMatchers("/api/v1/owner/doctors/**").hasRole("PET_OWNER")
                         .requestMatchers("/api/v1/owner/reports/**").hasRole("PET_OWNER")
+                        .requestMatchers("/api/v1/owner/record-history/**").hasRole("PET_OWNER")
 
 
 

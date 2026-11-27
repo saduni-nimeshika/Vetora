@@ -1,6 +1,7 @@
 import React, { useState, useEffect } from 'react';
 import { useSearchParams, Link } from 'react-router-dom';
 import api from '../../api/axios';
+import PetAvatar from '../common/PetAvatar';
 import toast from 'react-hot-toast';
 import {
   FaHourglassHalf, FaPlus, FaTrash, FaSyringe, FaPills, FaCalendarCheck,
@@ -246,9 +247,7 @@ const RemindersManager = () => {
             return (
               <div key={r.id} className="card-hover flex items-start sm:items-center justify-between gap-4 flex-col sm:flex-row">
                 <div className="flex items-start gap-3 min-w-0">
-                  <span className={`stat-icon ${cfg.iconBg} shrink-0`}>
-                    {cfg.icon}
-                  </span>
+                  <PetAvatar src={r.petImage} name={r.petName} className="w-12 h-12" rounded="rounded-xl" />
                   <div className="min-w-0">
                     <div className="flex items-center gap-2 flex-wrap">
                       <h3 className="font-semibold text-ink-800">{r.petName}</h3>
@@ -280,6 +279,7 @@ const RemindersManager = () => {
 };
 
 export default RemindersManager;
+
 
 
 
